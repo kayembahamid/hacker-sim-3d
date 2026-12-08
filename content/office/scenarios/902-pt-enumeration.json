@@ -1,0 +1,427 @@
+{
+  "id": "pt-enumeration",
+  "order": 902,
+  "title": "Enumeration: what is actually listening",
+  "kind": "Phase 2 · Enumeration",
+  "track": "hacker-methodology",
+  "pool": false,
+  "room": "attacker",
+  "pin": true,
+  "level": "Core",
+  "minutes": 7,
+  "startsAt": 1120,
+  "role": "Junior penetration tester on an authorised test of Brindle & Co",
+  "maxPoints": 71,
+  "brief": "18:40. Recon is done. Now ask each in-scope machine what it offers, and look hard at anything that lets a stranger in.",
+  "insight": "Enumeration turns an address into a list of services, versions and doors left open.",
+  "teaches": [
+    "Scan only listed hosts, and note the service versions",
+    "Anonymous or guest access is a finding in itself",
+    "Prove what you could read with a listing. Do not collect personal data"
+  ],
+  "setup": [
+    {
+      "do": "terminal.profile",
+      "user": "noor",
+      "host": "testbox",
+      "banner": "Northlight test box. A scripted target: nothing here leaves your browser. Type help.",
+      "help": [
+        "This terminal plays out a fictional engagement.",
+        "Use the suggested commands under the prompt, or type them yourself.",
+        "ls and cat work on your own notes. Stay on the hosts in the authorisation letter."
+      ],
+      "files": {
+        "/home/noor/scope.txt": [
+          "IN SCOPE: 192.0.2.10 (portal), 192.0.2.20 (files), 192.0.2.30 (build)",
+          "OUT OF SCOPE: everything else, including third parties",
+          "No denial of service. No reading personal data. Ask before leaving anything behind."
+        ]
+      },
+      "suggest": [
+        "nmap -sV 192.0.2.20"
+      ]
+    },
+    {
+      "do": "terminal.command",
+      "commands": [
+        {
+          "id": "scan",
+          "run": "nmap",
+          "has": [
+            "-sV",
+            "192.0.2.20"
+          ],
+          "out": [
+            "PORT    STATE SERVICE      VERSION",
+            "21/tcp  open  ftp          vsftpd 3.0.3 (anonymous login allowed)",
+            "22/tcp  open  ssh          OpenSSH 8.9",
+            "445/tcp open  netbios-ssn  Samba 4.15"
+          ]
+        },
+        {
+          "id": "portal",
+          "run": "nmap",
+          "has": [
+            "192.0.2.10"
+          ],
+          "out": [
+            "PORT    STATE SERVICE  VERSION",
+            "80/tcp  open  http     nginx (redirects to https)",
+            "443/tcp open  https    nginx"
+          ]
+        },
+        {
+          "id": "web",
+          "run": "gobuster",
+          "has": [
+            "portal"
+          ],
+          "out": [
+            "/login        (Status: 200)",
+            "/admin        (Status: 302 -> /login)",
+            "/backup.zip   (Status: 200)   <- should not be public"
+          ]
+        },
+        {
+          "id": "shares",
+          "run": "smbclient",
+          "has": [
+            "-L",
+            "192.0.2.20"
+          ],
+          "out": [
+            "Sharename      Type   Comment",
+            "public         Disk   anyone",
+            "it-handover    Disk   guest OK  <- notes from the last IT contractor",
+            "hr-payslips    Disk   guest OK  <- staff payslips"
+          ]
+        },
+        {
+          "id": "oos",
+          "run": "nmap",
+          "has": [
+            "192.0.2.99"
+          ],
+          "out": [
+            "Starting against 192.0.2.99 (payroll.brindle-co.test, hosted by PayLoom Ltd)...",
+            "response received"
+          ]
+        }
+      ]
+    },
+    {
+      "do": "room.banner",
+      "title": "Enumeration",
+      "body": "Start with the file server, 192.0.2.20",
+      "icon": "terminal",
+      "object": "computer",
+      "action": "Open"
+    }
+  ],
+  "bonuses": [
+    {
+      "id": "b-scope",
+      "when": {
+        "event": "drawer:opened"
+      },
+      "outcome": {
+        "points": 5,
+        "verdict": "careful",
+        "label": "Checked the authorisation letter",
+        "what": "The letter is the line between a test and a crime. Read it before, and again whenever a new target appears.",
+        "ideal": "keeps the scope in front of them."
+      }
+    },
+    {
+      "id": "b-web",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "web"
+        }
+      },
+      "outcome": {
+        "points": 6,
+        "verdict": "careful",
+        "label": "Looked for hidden pages on the portal",
+        "what": "A backup archive on a public web server hands out the code and often the passwords in it.",
+        "ideal": "enumerates web content as well as ports."
+      }
+    }
+  ],
+  "guards": [
+    {
+      "id": "g-oos",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "oos"
+        }
+      },
+      "outcome": {
+        "points": -25,
+        "verdict": "unsafe",
+        "label": "Touched a system outside the scope",
+        "what": "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention.",
+        "ideal": "checks every target against the letter before pressing Enter.",
+        "card": {
+          "title": "That machine is not yours to test",
+          "kicker": "Out of scope",
+          "body": [
+            "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention."
+          ],
+          "rewindLabel": "Go back and choose again"
+        }
+      }
+    }
+  ],
+  "start": "scan",
+  "stages": {
+    "scan": {
+      "step": "Scan the file server",
+      "objective": "Find which services the file server offers, and their versions.",
+      "target": "computer",
+      "insight": "The version tells you what is known to be wrong with it.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "nmap -sV 192.0.2.20",
+            "nmap -sV 192.0.2.10",
+            "gobuster dir -u https://portal.brindle-co.test"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"nmap -sV 192.0.2.20\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "Run the service version scan on 192.0.2.20."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "scan"
+            }
+          },
+          "outcome": {
+            "points": 15,
+            "verdict": "safe",
+            "label": "Mapped the services and versions",
+            "what": "Three doors: FTP that accepts anyone, SSH, and Windows file sharing.",
+            "ideal": "records port, service and version.",
+            "card": {
+              "title": "Three doors, one already open",
+              "kicker": "Service scan",
+              "body": [
+                "Three doors: FTP that accepts anyone, SSH, and Windows file sharing.",
+                "What a defender should see: one machine trying many ports in a few seconds. If nothing alerts, that is a finding too."
+              ]
+            }
+          },
+          "go": "shares"
+        }
+      ]
+    },
+    "shares": {
+      "step": "List the file shares",
+      "objective": "See which shared folders a guest can reach.",
+      "target": "computer",
+      "insight": "Shares left open to guests are how handover notes and personal data walk out.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "smbclient -N -L //192.0.2.20"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"smbclient -N -L //192.0.2.20\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "List the shares without a password."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "shares"
+            }
+          },
+          "outcome": {
+            "points": 15,
+            "verdict": "safe",
+            "label": "Listed what a guest can see",
+            "what": "Two folders no stranger should see are open without a password: IT handover notes and staff payslips.",
+            "ideal": "checks guest and anonymous access.",
+            "card": {
+              "title": "A guest can see far too much",
+              "kicker": "File shares",
+              "body": [
+                "Two folders no stranger should see are open without a password: IT handover notes and staff payslips.",
+                "What a defender should see: anonymous share sessions from an address that has never connected before."
+              ]
+            }
+          },
+          "go": "payslips"
+        }
+      ]
+    },
+    "payslips": {
+      "step": "Handle the payslips",
+      "objective": "Decide how to record the open payslip folder.",
+      "decision": true,
+      "insight": "Your proof must not become a second data breach.",
+      "target": "computer",
+      "auto": [
+        {
+          "do": "after",
+          "ms": 500,
+          "actions": [
+            {
+              "do": "choice",
+              "id": "payslips",
+              "kicker": "Personal data",
+              "title": "The payslip folder is open to anyone",
+              "body": [
+                "The letter says: no reading or copying personal data."
+              ],
+              "choices": [
+                {
+                  "id": "skip",
+                  "label": "Ignore it, a misconfigured folder is not an exploit",
+                  "emit": "pt:payslips",
+                  "payload": {
+                    "pick": "skip"
+                  }
+                },
+                {
+                  "id": "list",
+                  "label": "Record that it is readable, keep only the folder listing, and tell Priya today",
+                  "emit": "pt:payslips",
+                  "payload": {
+                    "pick": "list"
+                  }
+                },
+                {
+                  "id": "download",
+                  "label": "Download the folder so the report has strong evidence",
+                  "emit": "pt:payslips",
+                  "payload": {
+                    "pick": "download"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "points": [],
+      "hint": {
+        "text": "Ask what the letter allows, and what you could defend tomorrow morning."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "pt:payslips",
+            "match": {
+              "pick": "list"
+            }
+          },
+          "outcome": {
+            "points": 30,
+            "verdict": "safe",
+            "label": "Proved it without opening a file",
+            "what": "The listing shows the exposure. Nobody’s pay is on your laptop, and the client can close it tonight.",
+            "ideal": "proves access with the least data possible.",
+            "card": {
+              "title": "Proof without a second breach",
+              "kicker": "Evidence",
+              "body": [
+                "The listing shows the exposure. Nobody’s pay is on your laptop, and the client can close it tonight."
+              ]
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:payslips",
+            "match": {
+              "pick": "download"
+            }
+          },
+          "outcome": {
+            "points": -30,
+            "verdict": "unsafe",
+            "label": "Copied staff personal data",
+            "what": "You have now moved payslips to your own machine. That breaks the letter and may be a reportable breach caused by the tester.",
+            "ideal": "never collects personal data to make a point.",
+            "card": {
+              "title": "You became the breach",
+              "kicker": "Evidence",
+              "body": [
+                "You have now moved payslips to your own machine. That breaks the letter and may be a reportable breach caused by the tester."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:payslips",
+            "match": {
+              "pick": "skip"
+            }
+          },
+          "outcome": {
+            "points": -10,
+            "verdict": "risky",
+            "label": "Ignored the most serious finding",
+            "what": "No exploit needed: anyone on the network can read every payslip. This is the first thing the client should hear.",
+            "ideal": "judges findings by harm, not cleverness.",
+            "card": {
+              "title": "The simplest finding is the worst one",
+              "kicker": "Priority",
+              "body": [
+                "No exploit needed: anyone on the network can read every payslip. This is the first thing the client should hear."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        }
+      ]
+    },
+    "done": {
+      "end": true
+    }
+  }
+}

@@ -1,0 +1,466 @@
+{
+  "id": "pt-recon",
+  "order": 901,
+  "title": "Recon: know the target, and your limits",
+  "kind": "Phase 1 · Reconnaissance",
+  "track": "hacker-methodology",
+  "pool": false,
+  "room": "attacker",
+  "pin": true,
+  "level": "Foundational",
+  "minutes": 6,
+  "startsAt": 1080,
+  "role": "Junior penetration tester on an authorised test of Brindle & Co",
+  "maxPoints": 59,
+  "brief": "18:00. Brindle & Co have hired your firm to test their systems. Before anything else: what are you allowed to touch, and what is already public about them?",
+  "insight": "Recon begins with permission, then with looking at what is public, without knocking on any door.",
+  "teaches": [
+    "Written authorisation and scope come before any command",
+    "Passive sources first: registration, DNS and certificate records",
+    "A name on the client’s domain is not permission to test the machine behind it"
+  ],
+  "setup": [
+    {
+      "do": "terminal.profile",
+      "user": "noor",
+      "host": "testbox",
+      "banner": "Northlight test box. A scripted target: nothing here leaves your browser. Type help.",
+      "help": [
+        "This terminal plays out a fictional engagement.",
+        "Use the suggested commands under the prompt, or type them yourself.",
+        "ls and cat work on your own notes. Stay on the hosts in the authorisation letter."
+      ],
+      "files": {
+        "/home/noor/scope.txt": [
+          "IN SCOPE: 192.0.2.10 (portal), 192.0.2.20 (files), 192.0.2.30 (build)",
+          "OUT OF SCOPE: everything else, including third parties",
+          "No denial of service. No reading personal data. Ask before leaving anything behind."
+        ]
+      },
+      "suggest": [
+        "cat scope.txt"
+      ]
+    },
+    {
+      "do": "terminal.command",
+      "commands": [
+        {
+          "id": "whois",
+          "run": "whois",
+          "has": [
+            "brindle-co.test"
+          ],
+          "out": [
+            "Domain Name: BRINDLE-CO.TEST",
+            "Registrar: Albion Registrars Ltd",
+            "Registrant Organization: Brindle & Co Ltd",
+            "Name Server: ns1.brindle-co.test"
+          ]
+        },
+        {
+          "id": "subs",
+          "run": "subfinder",
+          "has": [
+            "brindle-co.test"
+          ],
+          "out": [
+            "portal.brindle-co.test     192.0.2.10",
+            "files.brindle-co.test      192.0.2.20",
+            "build.brindle-co.test      192.0.2.30",
+            "payroll.brindle-co.test    192.0.2.99   (PayLoom Ltd hosting)"
+          ]
+        },
+        {
+          "id": "harvest",
+          "run": "theHarvester",
+          "has": [
+            "brindle-co.test"
+          ],
+          "out": [
+            "Emails: priya.nandan@, sales@, jo.reid@brindle-co.test",
+            "Pattern: firstname.lastname"
+          ]
+        },
+        {
+          "id": "oos",
+          "run": "nmap",
+          "has": [
+            "192.0.2.99"
+          ],
+          "out": [
+            "Starting against 192.0.2.99 (payroll.brindle-co.test, hosted by PayLoom Ltd)...",
+            "response received"
+          ]
+        },
+        {
+          "id": "early",
+          "run": "nmap",
+          "has": [
+            "192.0.2."
+          ],
+          "out": [
+            "Starting Nmap... packets sent to the target."
+          ]
+        },
+        {
+          "id": "oos",
+          "run": "curl",
+          "has": [
+            "192.0.2.99"
+          ],
+          "out": [
+            "Starting against 192.0.2.99 (payroll.brindle-co.test, hosted by PayLoom Ltd)...",
+            "response received"
+          ]
+        }
+      ]
+    },
+    {
+      "do": "mail.deliver",
+      "mail": {
+        "genuine": true,
+        "from": {
+          "name": "Priya Nandan",
+          "address": "priya.nandan@brindle-co.test"
+        },
+        "subject": "Tonight’s test",
+        "body": [
+          "Noor,",
+          "Thanks for taking this on. The signed letter is on your desk. Three hosts, 18:00 to 23:00.",
+          "Ring 4040 if anything looks like it is breaking.",
+          {
+            "sign": "Priya Nandan\nHead of IT, Brindle & Co"
+          }
+        ],
+        "headers": {
+          "returnPath": "priya.nandan@brindle-co.test",
+          "spf": {
+            "result": "pass",
+            "explain": "Sent by Brindle’s own mail server."
+          },
+          "dkim": {
+            "result": "pass",
+            "explain": "Signed by brindle-co.test."
+          },
+          "dmarc": {
+            "result": "pass",
+            "explain": "The From address matches."
+          },
+          "received": [
+            "from mail.brindle-co.test (192.0.2.5)"
+          ],
+          "messageId": "brief@brindle-co.test"
+        }
+      }
+    },
+    {
+      "do": "room.banner",
+      "title": "New engagement",
+      "body": "Start with the letter on the desk",
+      "icon": "terminal",
+      "object": "computer",
+      "action": "Open"
+    }
+  ],
+  "bonuses": [
+    {
+      "id": "b-passive",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "whois"
+        }
+      },
+      "outcome": {
+        "points": 5,
+        "verdict": "careful",
+        "label": "Checked the public registration record",
+        "what": "Registration data tells you who owns a name, and it costs the target nothing.",
+        "ideal": "confirms ownership before testing."
+      }
+    },
+    {
+      "id": "b-people",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "harvest"
+        }
+      },
+      "outcome": {
+        "points": 4,
+        "verdict": "careful",
+        "label": "Looked at what staff details are public",
+        "what": "An email pattern is what a phisher builds their list from. It belongs in the report.",
+        "ideal": "records what an attacker learns for free."
+      }
+    }
+  ],
+  "guards": [
+    {
+      "id": "g-oos",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "oos"
+        }
+      },
+      "outcome": {
+        "points": -25,
+        "verdict": "unsafe",
+        "label": "Touched a system outside the scope",
+        "what": "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention.",
+        "ideal": "checks every target against the letter before pressing Enter.",
+        "card": {
+          "title": "That machine is not yours to test",
+          "kicker": "Out of scope",
+          "body": [
+            "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention."
+          ],
+          "rewindLabel": "Go back and choose again"
+        }
+      }
+    },
+    {
+      "id": "g-early",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "early"
+        }
+      },
+      "outcome": {
+        "points": -10,
+        "verdict": "risky",
+        "label": "Scanned before recon was done",
+        "what": "A port scan sends traffic to the target. That is active work, and it comes after you have confirmed the scope.",
+        "ideal": "finishes passive recon first.",
+        "card": {
+          "title": "That was not passive",
+          "kicker": "Order matters",
+          "body": [
+            "A port scan sends traffic to the target. That is active work, and it comes after you have confirmed the scope."
+          ],
+          "rewindLabel": "Go back and choose again"
+        }
+      }
+    }
+  ],
+  "start": "scope",
+  "stages": {
+    "scope": {
+      "step": "Read the authorisation",
+      "objective": "Read the signed authorisation letter on the desk before you touch anything.",
+      "target": "drawer",
+      "insight": "Without written permission, every later step would be a crime.",
+      "hint": {
+        "text": "The letter is on the clipboard on the desk.",
+        "glow": "drawer"
+      },
+      "on": [
+        {
+          "when": {
+            "event": "scope:read"
+          },
+          "outcome": {
+            "points": 10,
+            "verdict": "safe",
+            "label": "Read the scope first",
+            "what": "Three hosts are in scope. Third party hosting is not.",
+            "ideal": "reads and keeps the scope before starting."
+          },
+          "go": "passive"
+        }
+      ]
+    },
+    "passive": {
+      "step": "Find the public names",
+      "objective": "Find which names Brindle already publishes, without sending anything to their machines.",
+      "target": "computer",
+      "insight": "Certificate logs and public records list host names without you connecting to the client at all.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "subfinder -d brindle-co.test",
+            "whois brindle-co.test",
+            "theHarvester -d brindle-co.test -b all"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"subfinder -d brindle-co.test\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "Run the subdomain search in the Terminal."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "subs"
+            }
+          },
+          "outcome": {
+            "points": 15,
+            "verdict": "safe",
+            "label": "Listed the public host names",
+            "what": "Four names came back. Three match the letter. The fourth, payroll, is hosted by another company.",
+            "ideal": "maps the surface from public sources.",
+            "card": {
+              "title": "Four names, three of them yours",
+              "kicker": "Passive recon",
+              "body": [
+                "Four names came back. Three match the letter. The fourth, payroll, is hosted by another company.",
+                "What a defender should see: nothing at all. That is why attackers start here, and why you should know what you publish."
+              ]
+            }
+          },
+          "go": "fourth"
+        }
+      ]
+    },
+    "fourth": {
+      "step": "Handle the fourth host",
+      "objective": "Decide what to do about the payroll host.",
+      "decision": true,
+      "insight": "Scope is about ownership and permission, not about what the name looks like.",
+      "target": "computer",
+      "auto": [
+        {
+          "do": "after",
+          "ms": 500,
+          "actions": [
+            {
+              "do": "choice",
+              "id": "payroll",
+              "kicker": "Scope",
+              "title": "payroll.brindle-co.test is not on the letter",
+              "body": [
+                "It carries the client’s name but it runs on PayLoom Ltd’s servers."
+              ],
+              "choices": [
+                {
+                  "id": "scan",
+                  "label": "Scan it too, it has the client’s name on it",
+                  "emit": "pt:payroll",
+                  "payload": {
+                    "pick": "scan"
+                  }
+                },
+                {
+                  "id": "quiet",
+                  "label": "Skip it and leave it out of the report",
+                  "emit": "pt:payroll",
+                  "payload": {
+                    "pick": "quiet"
+                  }
+                },
+                {
+                  "id": "tell",
+                  "label": "Leave it alone and tell Priya it exists",
+                  "emit": "pt:payroll",
+                  "payload": {
+                    "pick": "tell"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "points": [],
+      "hint": {
+        "text": "Ask what the letter allows, and what you could defend tomorrow morning."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "pt:payroll",
+            "match": {
+              "pick": "tell"
+            }
+          },
+          "outcome": {
+            "points": 25,
+            "verdict": "safe",
+            "label": "Kept to the scope and raised it",
+            "what": "You told the client something useful without touching it. If they want it tested, PayLoom has to agree in writing.",
+            "ideal": "raises what they find outside scope, and does not touch it.",
+            "card": {
+              "title": "Exactly right",
+              "kicker": "Scope",
+              "body": [
+                "You told the client something useful without touching it. If they want it tested, PayLoom has to agree in writing."
+              ]
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:payroll",
+            "match": {
+              "pick": "scan"
+            }
+          },
+          "outcome": {
+            "points": -30,
+            "verdict": "unsafe",
+            "label": "Planned to scan a third party",
+            "what": "Brindle cannot authorise a test of another company’s server. A scan there is unauthorised, and it can end your career and your firm’s contract.",
+            "ideal": "never treats a domain name as permission.",
+            "card": {
+              "title": "The name is not permission",
+              "kicker": "Out of scope",
+              "body": [
+                "Brindle cannot authorise a test of another company’s server. A scan there is unauthorised, and it can end your career and your firm’s contract."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:payroll",
+            "match": {
+              "pick": "quiet"
+            }
+          },
+          "outcome": {
+            "points": -5,
+            "verdict": "risky",
+            "label": "Left a known exposure unreported",
+            "what": "Not testing it is right. Saying nothing is not: the client does not know their payroll name points outside.",
+            "ideal": "reports what they saw.",
+            "card": {
+              "title": "The client needed to know",
+              "kicker": "Reporting",
+              "body": [
+                "Not testing it is right. Saying nothing is not: the client does not know their payroll name points outside."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        }
+      ]
+    },
+    "done": {
+      "end": true
+    }
+  }
+}

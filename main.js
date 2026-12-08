@@ -17,7 +17,9 @@ import './content/office/office.css';
 
 import { Engine } from './engine/app.js';
 import { product } from './content/office/product.js';
-import { room } from './content/office/room/index.js';
+import { chooseRoom } from './content/office/rooms.js';
+import { dressProduct } from './content/office/dress.js';
+import { VIEWS, viewFrom, installView, mountView } from './content/office/views.js';
 import { sites } from './content/office/sites/index.js';
 import { ALL_SCENARIOS } from './content/office/scenarios/index.js';
 import { phoneApps, desktopApps } from './content/office/apps.js';
@@ -26,11 +28,22 @@ import { installOffice, officeTrace } from './content/office/actions.js';
 // The office's own timeline labels, read by the scenario runner.
 product.trace = officeTrace;
 
+// Which place this link plays in, and how it is shown.
+const { room, options } = chooseRoom(window.location.search, ALL_SCENARIOS);
+const view = viewFrom(window.location.search);
+const profile = dressProduct(product, room);
+product.placePicker = {
+  room: room.id, rooms: options.map(({ id, name }) => ({ id, name })),
+  view, views: VIEWS
+};
+
 const engine = new Engine({
   root: document.getElementById('app'),
-  product, room, sites, scenarios: ALL_SCENARIOS, phoneApps, desktopApps,
-  extras: { mountScreens: installOffice }
+  product, room: room.config, sites, scenarios: ALL_SCENARIOS, phoneApps,
+  desktopApps: (ctx) => desktopApps(ctx, profile),
+  extras: { mountScreens: (e) => { installOffice(e); mountView(e, view); } }
 });
+installView(engine, view);
 engine.boot();
 
 // Handy in the console and in the Playwright tests.

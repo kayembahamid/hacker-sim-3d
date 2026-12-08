@@ -49,10 +49,11 @@ export function phoneApps({ store, sites, vars, product }) {
   ];
 }
 
-export function desktopApps() {
-  return [
-    makeMailApp({ title: 'Mail', account: 's.rivera@veltrix-logistics.com', reportLabel: 'Report phishing', showExternal: true }),
-    makeDesktopBrowser({ title: 'Browser', bookmarks: BOOKMARKS }),
+// A room can narrow the computer to the apps that make sense there.
+export function desktopApps(_ctx, profile = {}) {
+  const all = [
+    makeMailApp({ title: 'Mail', account: profile.mail || 's.rivera@veltrix-logistics.com', reportLabel: 'Report phishing', showExternal: true }),
+    makeDesktopBrowser({ title: 'Browser', bookmarks: profile.bookmarks || BOOKMARKS }),
     makeTeamChatApp({ title: 'Chat' }),
     makeErpApp(),
     makeHelpdeskApp(),
@@ -76,6 +77,7 @@ export function desktopApps() {
     makeCasesApp(),
     makeNetworkApp(),
     makeBenchApp(),
-    makeNotesApp({ title: 'Notes', notes: [{ title: 'Late shift', lines: ['Payment run list to Dan by 18:30', 'Callback procedure for ANY bank change', 'Marta back Monday'], sign: 'Sam' }] })
+    makeNotesApp({ title: 'Notes', notes: profile.notes || [{ title: 'Late shift', lines: ['Payment run list to Dan by 18:30', 'Callback procedure for ANY bank change', 'Marta back Monday'], sign: 'Sam' }] })
   ];
+  return profile.apps ? all.filter((app) => profile.apps.includes(app.id)) : all;
 }

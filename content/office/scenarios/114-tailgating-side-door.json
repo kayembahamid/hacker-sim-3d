@@ -1,5 +1,6 @@
 {
   "id": "tailgating-side-door",
+  "room": "reception",
   "order": 114,
   "title": "Tailgating through the side door",
   "kind": "Tailgating",

@@ -158,6 +158,9 @@ export class Engine {
 
     if (this.room.sky) this.sky = makeSky(this.room.sky, this.roomConfig.sky || {});
 
+    // A product can add to the scene before the overview is framed.
+    if (this.extras.extendRoom) await this.extras.extendRoom(this);
+
     const ov = this.roomConfig.overview;
     const corners = boxCorners(this.room.bounds);
     this.rig.registerPose('overview', (viewport) => framePoints(corners, {
@@ -201,7 +204,8 @@ export class Engine {
     bus.on('camera:flightEnd', ({ pose }) => this.setLiveScreen(this.screens[pose] ? pose : null));
   }
 
-  isMobile() { return window.matchMedia(COMPACT_QUERY).matches; }
+  // `flat` shows devices full size at any width (a view with no room).
+  isMobile() { return !!this.flat || window.matchMedia(COMPACT_QUERY).matches; }
 
   setLiveScreen(id) {
     for (const [key, screen] of Object.entries(this.screens)) {

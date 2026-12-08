@@ -5,6 +5,27 @@ import { icon } from './icons.js';
 // The title card, laid over the room like RansomLeak's briefing card: who you
 // are tonight, what kind of run you want, and the seed. The seed field lives in
 // this tab only: nothing typed here is stored or sent anywhere.
+// Where to play, when the product offers a choice. A change reloads the page
+// with the new link, because a room is loaded once.
+function placePicker(picker) {
+  if (!picker) return null;
+  const select = (name, label, current, options) => (options.length > 1 ? el('label', {}, [
+    label,
+    el('select', {
+      name,
+      onchange: (ev) => {
+        const url = new URL(window.location.href);
+        url.searchParams.set(name, ev.target.value);
+        window.location.assign(url);
+      }
+    }, options.map((o) => el('option', { value: o.id, text: o.name, selected: o.id === current ? '' : null })))
+  ]) : null);
+  return el('div', { class: 'st-place' }, [
+    select('room', 'Place', picker.room, picker.rooms),
+    select('view', 'View', picker.view, picker.views)
+  ]);
+}
+
 export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun, seed }) {
   const modes = product.modes;
   let mode = modes.find((m) => m.id === defaultMode) ? defaultMode : modes[1 % modes.length].id;
@@ -45,6 +66,7 @@ export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun
           el('small', { text: (intro && intro.role) || product.player.bio })
         ])
       ]),
+      placePicker(product.placePicker),
       el('div', { class: 'st-modes', role: 'radiogroup', 'aria-label': product.modeLabel || 'Difficulty' }, modeButtons),
       el('details', { class: 'st-more' }, [
         el('summary', { text: 'Seed and replay' }),

@@ -65,7 +65,7 @@ test('a whole shift, from the title screen to the debrief', async ({ page }) => 
   }
 
   await expect(page.locator('.db-head')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.db-card')).toHaveCount(order.length);
+  await expect(page.locator('.db-card:not([data-workplace-scenario])')).toHaveCount(order.length);
   const totals = await page.evaluate(() => sim.score.total());
   expect(totals.points).toBeGreaterThan(0);
   expect(totals.stars).toBeGreaterThan(0);

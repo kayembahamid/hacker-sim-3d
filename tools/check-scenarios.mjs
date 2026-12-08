@@ -11,7 +11,8 @@
 //
 // Exits 1 on any error. Warnings are printed and do not fail.
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const dir = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'content/office';
 const errors = [];
@@ -51,6 +52,9 @@ for (const m of off.matchAll(/^\s{2}'([a-z][\w.]*)'\s*:\s*\(/gm)) ACTIONS.add(m[
 const roomSrc = await readFile(join(dir, 'room/index.js'), 'utf8');
 const OBJECTS = new Set([...roomSrc.matchAll(/^\s{4}([a-z]+): \{ label/gm)].map((m) => m[1]));
 
+const { roomById, fits, ROOMS } = await import(pathToFileURL(resolve(dir, 'rooms.js')).href);
+for (const r of ROOMS) for (const o of Object.keys(r.config.objects)) OBJECTS.add(o);
+
 const files = (await readdir(join(dir, 'scenarios'))).filter((f) => f.endsWith('.json')).sort();
 const scenarios = [];
 for (const f of files) {
@@ -75,7 +79,7 @@ function collectEmits(node, out) {
 }
 const SCENARIO_EVENTS = new Set();
 for (const s of scenarios) collectEmits(s, SCENARIO_EVENTS);
-const productSrc = await readFile(join(dir, 'product.js'), 'utf8');
+const productSrc = await readFile(join(dir, 'product.js'), 'utf8') + await readFile(join(dir, 'dress.js'), 'utf8');
 for (const m of productSrc.matchAll(/event: '([a-z]+:[A-Za-z]+)'/g)) SCENARIO_EVENTS.add(m[1]);
 for (const m of productSrc.matchAll(/emit: '([a-z]+:[A-Za-z]+)'/g)) SCENARIO_EVENTS.add(m[1]);
 
@@ -83,6 +87,9 @@ const ids = new Map();
 for (const s of scenarios) {
   const f = s._file;
   const err = (m) => errors.push(`${f}: ${m}`);
+  if (s.pin && !s.room) err('pin needs a room');
+  if (s.room && !roomById(s.room)) err(`room "${s.room}" does not exist`);
+  else if (!fits(roomById(s.room || 'office'), s)) err(`room "${s.room || 'office'}" is missing something the drill uses`);
   const warn = (m) => warnings.push(`${f}: ${m}`);
   for (const k of ['id', 'title', 'kind', 'maxPoints', 'brief', 'start', 'stages']) if (s[k] === undefined) err(`missing ${k}`);
   if (ids.has(s.id)) err(`duplicate id ${s.id} (also ${ids.get(s.id)})`);

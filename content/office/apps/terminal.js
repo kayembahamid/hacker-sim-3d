@@ -11,10 +11,16 @@ import { audio } from '../../../engine/core/audio.js';
 // awk echo date history clear ps netstat dig nslookup whois curl openssl.
 // Pipes work (grep ... | wc -l). Quotes work.
 //
-// Events: terminal:command { command, cmd, hits, output }.
+// A scenario can also script its own tools (terminal.command): the line is
+// matched on the tool name and the words it must contain, and the answer is the
+// text the scenario wrote. Nothing is ever run or sent anywhere.
+//
+// Events: terminal:command { command, cmd, hits, output, step }.
 
-const HOME = '/home/s.rivera';
+const USER = 's.rivera';
+const HOME = `/home/${USER}`;
 const HOST = 'VLX-PC-4471';
+const homeOf = (t) => `/home/${t.user || USER}`;
 
 // ------------------------------------------------------------------ parsing
 export function words(line) {
@@ -90,6 +96,8 @@ function flags(args) {
   return { opts, rest };
 }
 
+const BUILT_IN = ['help', 'whoami', 'hostname', 'pwd', 'date', 'echo', 'clear', 'history', 'cd', 'ls', 'cat', 'head', 'tail', 'grep', 'wc', 'sort', 'uniq', 'cut', 'awk', 'ps', 'netstat', 'dig', 'nslookup', 'whois', 'curl', 'openssl'];
+
 function run(cmdline, input, env) {
   const argv = words(cmdline);
   const cmd = argv[0];
@@ -103,16 +111,24 @@ function run(cmdline, input, env) {
   };
   const source = (rest) => (rest.length ? rest.flatMap((p) => read(p)) : input || []);
 
+  const scripted = env.data.commands.filter((c) => c.run === cmd);
+  if (scripted.length) {
+    const hit = scripted.find((c) => (c.has || []).every((w) => cmdline.includes(w)));
+    if (hit) { env.step = hit.id; return hit.out || []; }
+    // A built in tool still answers for itself; a scripted one says what to try.
+    if (!BUILT_IN.includes(cmd)) throw new Error(`${cmd}: nothing here answers that. Check the target against the scope letter, or use a suggested command.`);
+  }
+
   switch (cmd) {
-    case 'help': return [
+    case 'help': return env.data.help || [
       'Commands you can run here:',
       '  ls, cd, pwd, cat, head, tail, grep, wc, sort, uniq, cut, awk, history, clear',
       '  whoami, hostname, date, ps, netstat',
       '  dig, nslookup, whois, curl -I, openssl s_client -connect host:443',
       'Logs are in /var/log. Pipes work: grep something /var/log/proxy.log | wc -l'
     ];
-    case 'whoami': return ['s.rivera'];
-    case 'hostname': return [HOST];
+    case 'whoami': return [env.user];
+    case 'hostname': return [env.host];
     case 'pwd': return [env.cwd];
     case 'date': return ['Thu 24 Sep 2026 ' + env.time + ':00 BST'];
     case 'echo': return [args.join(' ')];
@@ -274,7 +290,11 @@ export function makeTerminalApp() {
         const cmdline = line.trim();
         const world = ctx.os.world;
         const t = world.office.terminal;
-        const env = { cwd: t.cwd || HOME, data: { files: t.files || {}, net: t.net || {} }, history: t.history.map((h) => h.cmd), time: fmt(world.clock.minutes) };
+        const env = {
+          cwd: t.cwd || homeOf(t), user: t.user || USER, host: t.host || HOST,
+          data: { files: t.files || {}, net: t.net || {}, commands: t.commands || [], help: t.help },
+          history: t.history.map((h) => h.cmd), time: fmt(world.clock.minutes)
+        };
         let lines;
         let error = false;
         try { lines = cmdline ? execute(cmdline, env) : []; } catch (err) { lines = [err.message]; error = true; }
@@ -284,7 +304,7 @@ export function makeTerminalApp() {
           if (env.clear) tt.history = tt.history.map((h) => ({ ...h, cleared: true }));
           if (cmdline) tt.history.push({ cmd: cmdline, out: lines.slice(0, 400), error, cwd: env.cwd });
         }, 'terminal');
-        if (cmdline) bus.emit('terminal:command', { command: cmdline, cmd: words(cmdline)[0] || '', hits: error ? 0 : lines.length, output: lines.slice(0, 6).join('\n'), error });
+        if (cmdline) bus.emit('terminal:command', { command: cmdline, cmd: words(cmdline)[0] || '', hits: error ? 0 : lines.length, output: lines.slice(0, 6).join('\n'), error, step: env.step || '' });
       }
       app.parts = { out, prompt, suggest, submit };
       app.update(ctx, node);
@@ -292,25 +312,25 @@ export function makeTerminalApp() {
     },
     update(ctx, node) {
       const t = ctx.world.office.terminal;
-      const key = JSON.stringify([t.history.length, t.cwd, (t.suggest || []).length, t.history.filter((h) => h.cleared).length]);
+      const key = JSON.stringify([t.history.length, t.cwd, t.suggest || [], t.host || '', t.history.filter((h) => h.cleared).length]);
       if (node.dataset.key === key) return;
       node.dataset.key = key;
       const { out, prompt, suggest, submit } = app.parts;
       clear(out);
-      out.append(el('p', { class: 'tm-dim', text: `Veltrix Linux 6.8 (${HOST}). Logs you can read are in /var/log. Type help.` }));
+      out.append(el('p', { class: 'tm-dim', text: t.banner || `Veltrix Linux 6.8 (${HOST}). Logs you can read are in /var/log. Type help.` }));
       for (const h of t.history) {
         if (h.cleared) continue;
-        out.append(el('p', { class: 'tm-cmd mono' }, [el('span', { class: 'tm-ps1', text: ps1(h.cwd) }), h.cmd]));
+        out.append(el('p', { class: 'tm-cmd mono' }, [el('span', { class: 'tm-ps1', text: ps1(t, h.cwd) }), h.cmd]));
         if (h.out.length) out.append(el('pre', { class: `tm-res mono ${h.error ? 'is-error' : ''}`, text: h.out.join('\n') }));
       }
-      prompt.textContent = ps1(t.cwd || HOME);
+      prompt.textContent = ps1(t, t.cwd);
       clear(suggest);
       const tips = t.suggest || ['help', 'ls /var/log', 'tail -n 5 /var/log/proxy.log'];
-      suggest.append(el('small', { text: 'Try:' }), ...tips.map((s) => el('button', { class: 'tm-chip mono', type: 'button', onclick: () => submit(s) }, [s])));
+      suggest.append(el('small', { text: 'Try:' }), ...tips.map((s) => el('button', { class: 'tm-chip mono', type: 'button', 'data-cmd': s, onclick: () => submit(s) }, [s])));
       requestAnimationFrame(() => { out.scrollTop = out.scrollHeight; });
     }
   };
-  const ps1 = (cwd) => `s.rivera@${HOST}:${(cwd || HOME).replace(HOME, '~')}$ `;
+  const ps1 = (t, cwd) => `${t.user || USER}@${t.host || HOST}:${(cwd || homeOf(t)).replace(homeOf(t), '~')}$ `;
   const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   return app;
 }

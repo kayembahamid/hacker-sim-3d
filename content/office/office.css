@@ -473,3 +473,23 @@
 .desktop-os.is-compact .ox-tab { padding: 10px 12px; }
 .tm-line { min-width: 0; }
 .tm-input { min-width: 0; width: 100%; }
+
+/* Both sides of the attack, and the 2D screens view (content/office/views.js). */
+.other-side { position: absolute; right: 14px; bottom: 14px; z-index: 6; width: min(330px, 42%); padding: 10px 12px; border: 1px solid rgba(255, 90, 114, 0.4); border-radius: 10px; background: rgba(12, 6, 12, 0.92); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #d9c9d4; pointer-events: none; }
+.other-side .os-title { margin: 0 0 6px; color: #ff8da0; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.other-side ol { list-style: none; margin: 0; padding: 0; }
+.other-side li { padding: 2px 0; }
+.other-side li.is-in { color: #ff8da0; }
+.other-side li.is-blocked { color: #7ff0b8; }
+.is-title .other-side, .is-debrief .other-side, .device-open .other-side, .is-title .flat-launch, .is-debrief .flat-launch, .device-open .flat-launch { display: none; }
+.is-flat canvas, .is-flat .layer-css3d, .is-flat .hotspot { visibility: hidden; }
+.flat-launch { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: min(640px, 92%); }
+.flat-launch button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 130px; padding: 20px 16px; border-radius: 14px; border: 1px solid rgba(36, 255, 156, 0.28); background: rgba(36, 255, 156, 0.05); color: #e8fff4; font: inherit; cursor: pointer; }
+.flat-launch button:hover, .flat-launch button:focus-visible { background: rgba(36, 255, 156, 0.14); }
+.flat-launch svg { width: 30px; height: 30px; }
+@media (max-width: 999px) { .other-side { display: none; } }
+
+/* The place and view pickers on the title card. */
+.st-place { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.st-place label { flex: 1 1 170px; display: grid; gap: 4px; font-size: 12px; opacity: 0.85; }
+.st-place select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(36, 255, 156, 0.28); background: #0d1412; color: #e8fff4; font: inherit; font-size: 14px; }

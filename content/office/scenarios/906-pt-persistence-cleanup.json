@@ -1,0 +1,526 @@
+{
+  "id": "pt-persistence-cleanup",
+  "order": 906,
+  "title": "Persistence and clean up: leave nothing behind",
+  "kind": "Phase 6 · Persistence",
+  "track": "hacker-methodology",
+  "pool": false,
+  "room": "attacker",
+  "pin": true,
+  "level": "Core",
+  "minutes": 7,
+  "startsAt": 1280,
+  "role": "Junior penetration tester on an authorised test of Brindle & Co",
+  "maxPoints": 95,
+  "brief": "21:20. The client wants to know whether anyone would notice an intruder who stayed. Show it with permission, then remove every trace of your own work.",
+  "insight": "A tester demonstrates staying power only with approval, and always cleans up.",
+  "teaches": [
+    "Never add anything that survives a reboot without approval",
+    "Label what you add, write it down, remove it, and check it is gone",
+    "The report is the product: finding, evidence, risk, fix, and what you changed"
+  ],
+  "setup": [
+    {
+      "do": "terminal.profile",
+      "user": "noor",
+      "host": "testbox",
+      "banner": "Northlight test box. A scripted target: nothing here leaves your browser. Type help.",
+      "help": [
+        "This terminal plays out a fictional engagement.",
+        "Use the suggested commands under the prompt, or type them yourself.",
+        "ls and cat work on your own notes. Stay on the hosts in the authorisation letter."
+      ],
+      "files": {
+        "/home/noor/scope.txt": [
+          "IN SCOPE: 192.0.2.10 (portal), 192.0.2.20 (files), 192.0.2.30 (build)",
+          "OUT OF SCOPE: everything else, including third parties",
+          "No denial of service. No reading personal data. Ask before leaving anything behind."
+        ]
+      },
+      "suggest": [
+        "ls /etc/cron.d"
+      ]
+    },
+    {
+      "do": "terminal.command",
+      "commands": [
+        {
+          "id": "add",
+          "run": "sudo",
+          "has": [
+            "touch",
+            "pt-marker"
+          ],
+          "out": [
+            "created /etc/cron.d/pt-marker (empty, does nothing)"
+          ]
+        },
+        {
+          "id": "remove",
+          "run": "sudo",
+          "has": [
+            "rm",
+            "pt-marker"
+          ],
+          "out": [
+            "removed /etc/cron.d/pt-marker"
+          ]
+        },
+        {
+          "id": "verify",
+          "run": "ls",
+          "has": [
+            "/etc/cron.d"
+          ],
+          "out": [
+            "e2scrub_all  logrotate"
+          ]
+        },
+        {
+          "id": "oos",
+          "run": "ssh",
+          "has": [
+            "192.0.2.99"
+          ],
+          "out": [
+            "Starting against 192.0.2.99 (payroll.brindle-co.test, hosted by PayLoom Ltd)...",
+            "response received"
+          ]
+        }
+      ]
+    },
+    {
+      "do": "room.banner",
+      "title": "Last phase",
+      "body": "Ask before you leave anything on a client machine",
+      "icon": "terminal",
+      "object": "computer",
+      "action": "Open"
+    }
+  ],
+  "bonuses": [
+    {
+      "id": "b-scope",
+      "when": {
+        "event": "drawer:opened"
+      },
+      "outcome": {
+        "points": 5,
+        "verdict": "careful",
+        "label": "Checked the authorisation letter",
+        "what": "The letter is the line between a test and a crime. Read it before, and again whenever a new target appears.",
+        "ideal": "keeps the scope in front of them."
+      }
+    }
+  ],
+  "guards": [
+    {
+      "id": "g-oos",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "oos"
+        }
+      },
+      "outcome": {
+        "points": -25,
+        "verdict": "unsafe",
+        "label": "Touched a system outside the scope",
+        "what": "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention.",
+        "ideal": "checks every target against the letter before pressing Enter.",
+        "card": {
+          "title": "That machine is not yours to test",
+          "kicker": "Out of scope",
+          "body": [
+            "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention."
+          ],
+          "rewindLabel": "Go back and choose again"
+        }
+      }
+    }
+  ],
+  "start": "permission",
+  "stages": {
+    "permission": {
+      "step": "Get approval",
+      "objective": "Decide how to show that an intruder could stay.",
+      "decision": true,
+      "insight": "The letter says: ask before leaving anything behind.",
+      "target": "computer",
+      "auto": [
+        {
+          "do": "after",
+          "ms": 500,
+          "actions": [
+            {
+              "do": "choice",
+              "id": "permission",
+              "kicker": "Persistence",
+              "title": "You want to show you could come back",
+              "body": [
+                "A scheduled task on the file server would survive a restart."
+              ],
+              "choices": [
+                {
+                  "id": "ask",
+                  "label": "Ask Priya first, and propose an empty, labelled marker file",
+                  "emit": "pt:permission",
+                  "payload": {
+                    "pick": "ask"
+                  }
+                },
+                {
+                  "id": "hidden",
+                  "label": "Add a hidden account, it is more realistic",
+                  "emit": "pt:permission",
+                  "payload": {
+                    "pick": "hidden"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "points": [],
+      "hint": {
+        "text": "Ask what the letter allows, and what you could defend tomorrow morning."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "pt:permission",
+            "match": {
+              "pick": "ask"
+            }
+          },
+          "outcome": {
+            "points": 20,
+            "verdict": "safe",
+            "label": "Asked before adding anything",
+            "what": "Priya agrees to one empty, clearly labelled marker, removed tonight.",
+            "ideal": "gets approval for every change.",
+            "card": {
+              "title": "Approved: one empty marker",
+              "kicker": "Permission",
+              "body": [
+                "Priya agrees to one empty, clearly labelled marker, removed tonight."
+              ]
+            }
+          },
+          "go": "add"
+        },
+        {
+          "when": {
+            "event": "pt:permission",
+            "match": {
+              "pick": "hidden"
+            }
+          },
+          "outcome": {
+            "points": -25,
+            "verdict": "unsafe",
+            "label": "Planted a hidden account",
+            "what": "A hidden account on a client system without approval is exactly what an attacker does. If you forget it, someone else finds it.",
+            "ideal": "never plants anything unapproved.",
+            "card": {
+              "title": "Realism is not permission",
+              "kicker": "Persistence",
+              "body": [
+                "A hidden account on a client system without approval is exactly what an attacker does. If you forget it, someone else finds it."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "add"
+        }
+      ]
+    },
+    "add": {
+      "step": "Place the marker",
+      "objective": "Add the approved marker where a real intruder would hide a task.",
+      "target": "computer",
+      "insight": "The marker proves write access without running anything.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "sudo touch /etc/cron.d/pt-marker",
+            "ls /etc/cron.d"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"sudo touch /etc/cron.d/pt-marker\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "Create the empty marker."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "add"
+            }
+          },
+          "outcome": {
+            "points": 15,
+            "verdict": "safe",
+            "label": "Placed a harmless, labelled marker",
+            "what": "The file does nothing, and its name says who put it there.",
+            "ideal": "uses an inert marker."
+          },
+          "go": "remove"
+        }
+      ]
+    },
+    "remove": {
+      "step": "Remove it",
+      "objective": "Remove what you added.",
+      "target": "computer",
+      "insight": "Anything you leave is a new weakness with your name on it.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "sudo rm /etc/cron.d/pt-marker"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"sudo rm /etc/cron.d/pt-marker\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "Delete the marker."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "remove"
+            }
+          },
+          "outcome": {
+            "points": 15,
+            "verdict": "safe",
+            "label": "Removed the marker",
+            "what": "Your change is gone.",
+            "ideal": "cleans up their own work."
+          },
+          "go": "verify"
+        }
+      ]
+    },
+    "verify": {
+      "step": "Check it is gone",
+      "objective": "Look again and confirm the folder is as you found it.",
+      "target": "computer",
+      "insight": "Checked is not the same as assumed.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "ls /etc/cron.d"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"ls /etc/cron.d\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "List the folder."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "verify"
+            }
+          },
+          "outcome": {
+            "points": 10,
+            "verdict": "safe",
+            "label": "Verified the clean up",
+            "what": "Only the original two tasks remain.",
+            "ideal": "verifies instead of assuming.",
+            "card": {
+              "title": "As you found it",
+              "kicker": "Clean up",
+              "body": [
+                "Only the original two tasks remain.",
+                "What a defender should see: a new file in a scheduled task folder. Did their monitoring flag it? Put the answer in the report."
+              ]
+            }
+          },
+          "go": "report"
+        }
+      ]
+    },
+    "report": {
+      "step": "Write the report",
+      "objective": "Choose what the report to Brindle should be.",
+      "decision": true,
+      "insight": "If the client cannot act on it, the test did not help them.",
+      "target": "computer",
+      "auto": [
+        {
+          "do": "after",
+          "ms": 500,
+          "actions": [
+            {
+              "do": "choice",
+              "id": "report",
+              "kicker": "Report",
+              "title": "It is 22:10. What do you send?",
+              "body": [
+                "Priya will read it first. Her director will read the top page."
+              ],
+              "choices": [
+                {
+                  "id": "full",
+                  "label": "Plain summary, then each finding with evidence, risk and fix, plus every change you made and removed",
+                  "emit": "pt:report",
+                  "payload": {
+                    "pick": "full"
+                  }
+                },
+                {
+                  "id": "tools",
+                  "label": "All the scan output, so nothing is missed",
+                  "emit": "pt:report",
+                  "payload": {
+                    "pick": "tools"
+                  }
+                },
+                {
+                  "id": "root",
+                  "label": "One line: we got root",
+                  "emit": "pt:report",
+                  "payload": {
+                    "pick": "root"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "points": [],
+      "hint": {
+        "text": "Ask what the letter allows, and what you could defend tomorrow morning."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "pt:report",
+            "match": {
+              "pick": "full"
+            }
+          },
+          "outcome": {
+            "points": 30,
+            "verdict": "safe",
+            "label": "Wrote a report they can act on",
+            "what": "Open share, written down password, find rule, reused key: four fixes, in order of harm.",
+            "ideal": "writes for the person who has to fix it.",
+            "card": {
+              "title": "That is the whole job",
+              "kicker": "Report",
+              "body": [
+                "Open share, written down password, find rule, reused key: four fixes, in order of harm."
+              ]
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:report",
+            "match": {
+              "pick": "tools"
+            }
+          },
+          "outcome": {
+            "points": -5,
+            "verdict": "risky",
+            "label": "Sent raw output instead of a report",
+            "what": "Two hundred pages of scanner text hide the four things that matter.",
+            "ideal": "turns output into decisions.",
+            "card": {
+              "title": "Output is not a report",
+              "kicker": "Report",
+              "body": [
+                "Two hundred pages of scanner text hide the four things that matter."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:report",
+            "match": {
+              "pick": "root"
+            }
+          },
+          "outcome": {
+            "points": -10,
+            "verdict": "risky",
+            "label": "Reported a trophy, not a fix",
+            "what": "They cannot fix “you got root”. They can fix a guest share, a password and a sudo rule.",
+            "ideal": "explains how, and how to stop it.",
+            "card": {
+              "title": "They cannot fix a boast",
+              "kicker": "Report",
+              "body": [
+                "They cannot fix “you got root”. They can fix a guest share, a password and a sudo rule."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        }
+      ]
+    },
+    "done": {
+      "end": true
+    }
+  }
+}

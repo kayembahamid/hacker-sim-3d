@@ -56,7 +56,8 @@ export const product = {
     'application-security': 'Application Security',
     'api-security': 'API Security',
     'git-security': 'Git and Repository Security',
-    'cloud-security': 'Cloud Security'
+    'cloud-security': 'Cloud Security',
+    'hacker-methodology': 'Hacker’s Methodology'
   },
   exportResult,
   workplaceActions,

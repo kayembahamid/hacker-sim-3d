@@ -158,6 +158,24 @@ registerActions({
     bus.emit('ransom:progress', { folder: a.folder, encrypted: done, total, all: done >= total });
   },
 
+  // Who the terminal is signed in as for this drill, with a clean history and
+  // no scripted tools left over from the one before.
+  'terminal.profile': (a, ctx) => ctx.store.update((s) => {
+    s.office.terminal = {
+      ...s.office.terminal, user: a.user, host: a.host, banner: a.banner, help: a.help,
+      cwd: `/home/${a.user}`, history: [], commands: [], files: { ...(a.files || {}) }, net: {}, suggest: a.suggest || ['help']
+    };
+  }, 'terminal-profile'),
+
+  // Scripted tools for the terminal: [{ id, run, has: [words], out: [lines] }].
+  'terminal.command': (a, ctx) => ctx.store.update((s) => {
+    const t = s.office.terminal;
+    t.commands = [...(t.commands || []), ...[].concat(a.commands || [])];
+  }, 'terminal-command'),
+
+  // The one tap commands under the prompt.
+  'terminal.suggest': (a, ctx) => ctx.store.update((s) => { s.office.terminal.suggest = [].concat(a.list || []); }, 'terminal-suggest'),
+
   // Tick an item off a clean desk: office.clean.<id> = true.
   'office.flag': (a, ctx) => ctx.store.update((s) => { s.office.clean[a.id] = a.value ?? true; }, 'office-flag')
 });
@@ -167,6 +185,7 @@ export const officeTrace = {
   'deskphone:dialed': (p) => `Dialled ${p.external ? 'an outside line' : 'extension'} ${p.number} on the desk phone`,
   'deskphone:answered': (p) => `Answered the desk phone: ${p.label || p.number}`,
   'terminal:command': (p) => `Ran in the terminal: ${p.command}`,
+  'choice:made': () => 'Answered a decision card',
   'erp:changeViewed': (p) => `Opened bank change request ${p.id}`,
   'erp:vendorViewed': (p) => `Checked the vendor record for ${p.id}`,
   'inspector:viewed': (p) => `Looked at the requests made by ${p.host}`,

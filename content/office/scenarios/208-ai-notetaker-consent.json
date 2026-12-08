@@ -1,5 +1,6 @@
 {
   "id": "ai-notetaker-consent",
+  "room": "meeting",
   "order": 208,
   "title": "The AI note-taker in the meeting",
   "kind": "AI note taker",

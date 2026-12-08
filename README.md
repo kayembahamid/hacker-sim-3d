@@ -69,6 +69,29 @@ shredder, a USB stick from the car park, your badge, and the door intercom.
 Measured on the production build with `npm run perf`. The office is one baked
 glTF of about 2 MB.
 
+## Other places, other views, and the course
+
+Besides the office there are seventeen rooms built from one kit
+(`tools/blender/kit.py`, one small file per room in `tools/blender/scenes/`).
+`content/office/rooms.js` lists them and decides where a drill can play: every
+room has the same computer, mobile and work phone, so a drill that needs only
+those can move; anything using a particular prop stays where it was written.
+A drill sets `room` for its usual place and `pin` to insist on it.
+
+| URL | What it does |
+| --- | --- |
+| `?scenario=chatbot-data-leak&room=cafe` | The same drill in another place. |
+| `?view=both` | The testing room beside yours, with the other side's log. |
+| `?view=2d` | No room, only the screens. |
+| `?track=hacker-methodology` | The six phase course (`scenarios/90x`). |
+
+The course's terminal is scripted by each drill (`terminal.profile`,
+`terminal.command`, `terminal.suggest`). It runs nothing and reaches no
+network, and its client uses only `.test` names and documentation addresses.
+
+Rebake rooms with `tools/bake-rooms.sh [room ...]` (about three minutes each),
+then `npm run build`.
+
 ## The desktop, and the phone
 
 The computer runs a real desktop with more than twenty apps, drawn as HTML on

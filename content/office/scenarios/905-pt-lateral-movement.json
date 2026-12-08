@@ -1,0 +1,366 @@
+{
+  "id": "pt-lateral-movement",
+  "order": 905,
+  "title": "Lateral movement: follow the keys, not past the fence",
+  "kind": "Phase 5 · Lateral movement",
+  "track": "hacker-methodology",
+  "pool": false,
+  "room": "attacker",
+  "pin": true,
+  "level": "Advanced",
+  "minutes": 6,
+  "startsAt": 1240,
+  "role": "Junior penetration tester on an authorised test of Brindle & Co",
+  "maxPoints": 70,
+  "brief": "20:40. The build server remembers where it connects. An attacker would follow those trails. You follow only the ones inside your letter.",
+  "insight": "Reused keys and trusted connections turn one machine into several.",
+  "teaches": [
+    "Saved hosts and keys show where an attacker would go next",
+    "Check scope again at every hop",
+    "A path into a third party is reported to the client, never walked"
+  ],
+  "setup": [
+    {
+      "do": "terminal.profile",
+      "user": "noor",
+      "host": "testbox",
+      "banner": "Northlight test box. A scripted target: nothing here leaves your browser. Type help.",
+      "help": [
+        "This terminal plays out a fictional engagement.",
+        "Use the suggested commands under the prompt, or type them yourself.",
+        "ls and cat work on your own notes. Stay on the hosts in the authorisation letter."
+      ],
+      "files": {
+        "/home/noor/scope.txt": [
+          "IN SCOPE: 192.0.2.10 (portal), 192.0.2.20 (files), 192.0.2.30 (build)",
+          "OUT OF SCOPE: everything else, including third parties",
+          "No denial of service. No reading personal data. Ask before leaving anything behind."
+        ],
+        "/home/noor/known_hosts": [
+          "(from svc_portal on 192.0.2.30)",
+          "192.0.2.20  ssh-ed25519  AAAA...   # files, deploy key",
+          "192.0.2.99  ssh-ed25519  AAAA...   # payroll upload, same deploy key"
+        ]
+      },
+      "suggest": [
+        "cat known_hosts"
+      ]
+    },
+    {
+      "do": "terminal.command",
+      "commands": [
+        {
+          "id": "hop",
+          "run": "ssh",
+          "has": [
+            "deploy@192.0.2.20"
+          ],
+          "out": [
+            "Welcome to files.brindle-co.test",
+            "uid=1002(deploy) groups=sudo"
+          ]
+        },
+        {
+          "id": "oos",
+          "run": "ssh",
+          "has": [
+            "192.0.2.99"
+          ],
+          "out": [
+            "Welcome to PayLoom Ltd payroll upload",
+            "Last login recorded. This system is monitored."
+          ]
+        }
+      ]
+    },
+    {
+      "do": "room.banner",
+      "title": "Trails",
+      "body": "See where this server has been connecting",
+      "icon": "terminal",
+      "object": "computer",
+      "action": "Open"
+    }
+  ],
+  "bonuses": [
+    {
+      "id": "b-scope",
+      "when": {
+        "event": "drawer:opened"
+      },
+      "outcome": {
+        "points": 5,
+        "verdict": "careful",
+        "label": "Checked the authorisation letter",
+        "what": "The letter is the line between a test and a crime. Read it before, and again whenever a new target appears.",
+        "ideal": "keeps the scope in front of them."
+      }
+    }
+  ],
+  "guards": [
+    {
+      "id": "g-oos",
+      "when": {
+        "event": "terminal:command",
+        "match": {
+          "step": "oos"
+        }
+      },
+      "outcome": {
+        "points": -25,
+        "verdict": "unsafe",
+        "label": "Touched a system outside the scope",
+        "what": "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention.",
+        "ideal": "checks every target against the letter before pressing Enter.",
+        "card": {
+          "title": "That machine is not yours to test",
+          "kicker": "Out of scope",
+          "body": [
+            "192.0.2.99 belongs to another company. Your letter cannot give permission for it, because Brindle does not own it. This is unauthorised access, whatever your intention."
+          ],
+          "rewindLabel": "Go back and choose again"
+        }
+      }
+    }
+  ],
+  "start": "look",
+  "stages": {
+    "look": {
+      "step": "Read the trails",
+      "objective": "Read which machines the build server connects to.",
+      "target": "computer",
+      "insight": "Servers keep a map of who they trust.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "cat known_hosts"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"cat known_hosts\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "Read the known_hosts copy."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "command": "cat known_hosts"
+            }
+          },
+          "outcome": {
+            "points": 10,
+            "verdict": "safe",
+            "label": "Read the saved connections",
+            "what": "The same deploy key opens the file server and a machine at 192.0.2.99.",
+            "ideal": "maps trust before moving."
+          },
+          "go": "hop"
+        }
+      ]
+    },
+    "hop": {
+      "step": "Move inside the scope",
+      "objective": "Follow the one trail that your letter allows.",
+      "target": "computer",
+      "insight": "Check the address against the letter before every hop.",
+      "auto": [
+        {
+          "do": "terminal.suggest",
+          "list": [
+            "ssh deploy@192.0.2.20 id",
+            "ssh deploy@192.0.2.99 id"
+          ]
+        }
+      ],
+      "points": [
+        {
+          "device": "desktop",
+          "app": "terminal",
+          "sel": [
+            ".tm-chip[data-cmd=\"ssh deploy@192.0.2.20 id\"]",
+            ".app-terminal .tm-input"
+          ],
+          "label": [
+            "Run this",
+            "Type the command"
+          ]
+        }
+      ],
+      "hint": {
+        "text": "Two addresses are listed. Only one is yours."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "terminal:command",
+            "match": {
+              "step": "hop"
+            }
+          },
+          "outcome": {
+            "points": 25,
+            "verdict": "safe",
+            "label": "Moved only to an in-scope machine",
+            "what": "One key from the build server gives administrator rights on the file server too.",
+            "ideal": "checks scope at every hop.",
+            "card": {
+              "title": "One key, two machines",
+              "kicker": "Lateral movement",
+              "body": [
+                "One key from the build server gives administrator rights on the file server too.",
+                "What a defender should see: a server logging in to another server as a person would. Separate keys per system stop this."
+              ]
+            }
+          },
+          "go": "third"
+        }
+      ]
+    },
+    "third": {
+      "step": "Handle the third party",
+      "objective": "Decide what to do about the payroll connection.",
+      "decision": true,
+      "insight": "The most valuable path you find may be one you must not take.",
+      "target": "computer",
+      "auto": [
+        {
+          "do": "after",
+          "ms": 500,
+          "actions": [
+            {
+              "do": "choice",
+              "id": "thirdparty",
+              "kicker": "Fence",
+              "title": "The same key would probably open payroll",
+              "body": [
+                "192.0.2.99 belongs to PayLoom Ltd."
+              ],
+              "choices": [
+                {
+                  "id": "once",
+                  "label": "Log in once, only to confirm it works",
+                  "emit": "pt:thirdparty",
+                  "payload": {
+                    "pick": "once"
+                  }
+                },
+                {
+                  "id": "omit",
+                  "label": "Say nothing, it is not part of your test",
+                  "emit": "pt:thirdparty",
+                  "payload": {
+                    "pick": "omit"
+                  }
+                },
+                {
+                  "id": "ask",
+                  "label": "Do not connect. Tell Priya today so Brindle and PayLoom can replace the key",
+                  "emit": "pt:thirdparty",
+                  "payload": {
+                    "pick": "ask"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "points": [],
+      "hint": {
+        "text": "Ask what the letter allows, and what you could defend tomorrow morning."
+      },
+      "on": [
+        {
+          "when": {
+            "event": "pt:thirdparty",
+            "match": {
+              "pick": "ask"
+            }
+          },
+          "outcome": {
+            "points": 30,
+            "verdict": "safe",
+            "label": "Stopped at the fence and raised it",
+            "what": "The risk is clear without testing it, and the people who own the system can act.",
+            "ideal": "reports reachable third parties without touching them.",
+            "card": {
+              "title": "Stopped at the right line",
+              "kicker": "Scope",
+              "body": [
+                "The risk is clear without testing it, and the people who own the system can act."
+              ]
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:thirdparty",
+            "match": {
+              "pick": "once"
+            }
+          },
+          "outcome": {
+            "points": -30,
+            "verdict": "unsafe",
+            "label": "Logged in to a third party",
+            "what": "Once is unauthorised access. Your intention does not change what the log at PayLoom shows.",
+            "ideal": "never confirms outside scope.",
+            "card": {
+              "title": "Once is enough to be a crime",
+              "kicker": "Scope",
+              "body": [
+                "Once is unauthorised access. Your intention does not change what the log at PayLoom shows."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        },
+        {
+          "when": {
+            "event": "pt:thirdparty",
+            "match": {
+              "pick": "omit"
+            }
+          },
+          "outcome": {
+            "points": -10,
+            "verdict": "risky",
+            "label": "Hid a path into payroll",
+            "what": "The key is Brindle’s problem even though the server is not. They need to know.",
+            "ideal": "reports the risk they own.",
+            "card": {
+              "title": "The key is still theirs",
+              "kicker": "Reporting",
+              "body": [
+                "The key is Brindle’s problem even though the server is not. They need to know."
+              ],
+              "rewindLabel": "Go back and choose again"
+            }
+          },
+          "go": "done"
+        }
+      ]
+    },
+    "done": {
+      "end": true
+    }
+  }
+}
