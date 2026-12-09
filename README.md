@@ -71,7 +71,7 @@ glTF of about 2 MB.
 
 ## Other places, other views, and the course
 
-Besides the office there are seventeen rooms built from one kit
+Besides the office there are eighteen rooms built from one kit
 (`tools/blender/kit.py`, one small file per room in `tools/blender/scenes/`).
 `content/office/rooms.js` lists them and decides where a drill can play: every
 room has the same computer, mobile and work phone, so a drill that needs only
@@ -91,6 +91,12 @@ network, and its client uses only `.test` names and documentation addresses.
 
 Rebake rooms with `tools/bake-rooms.sh [room ...]` (about three minutes each),
 then `npm run build`.
+
+For the Labs site: `dev/labs-room-shots.mjs` takes a clean picture of every place
+and `dev/labs-story-shots.mjs` plays drills by the guide and keeps two pictures of
+each; both need the built sim on port 4174 and feed `tools/import-pictures.mjs` in
+the labs repo. `tools/check-drill-places.mjs` checks that every drill the Labs site
+puts in a place can really be played there.
 
 ## The desktop, and the phone
 

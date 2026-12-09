@@ -80,7 +80,8 @@ export const ROOMS = [
   place('field', 'Field post', { objects: { usb, whiteboard: board('Map board', 'Keep it covered.') } }),
   place('classroom', 'College classroom', { sky: DAY, objects: { usb, whiteboard: board('Whiteboard', 'Left up after class.', ON_BACK_WALL) } }),
   place('water', 'Water plant', { second: true, sky: DAY, objects: { usb, badge, drawer: papers('Site log', 'Visitors and changes.') } }),
-  place('tenant', 'Tenant-services office', { second: true, sky: DAY, objects: { drawer: papers('Tenancy file', 'Personal details of a tenant.') } })
+  place('tenant', 'Tenant-services office', { second: true, sky: DAY, objects: { drawer: papers('Tenancy file', 'Personal details of a tenant.') } }),
+  place('branch', 'Lender branch', { second: true, sky: DAY, objects: { usb, drawer: papers('Loan files', 'Applicants’ details, not yours to share.') } })
 ];
 
 export const roomById = (id) => ROOMS.find((r) => r.id === id);
