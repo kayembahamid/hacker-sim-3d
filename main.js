@@ -24,6 +24,7 @@ import { sites } from './content/office/sites/index.js';
 import { ALL_SCENARIOS } from './content/office/scenarios/index.js';
 import { phoneApps, desktopApps } from './content/office/apps.js';
 import { installOffice, officeTrace } from './content/office/actions.js';
+import { isEmbedded, prepareEmbedded, connectEmbedded } from './content/office/embed.js';
 
 // The office's own timeline labels, read by the scenario runner.
 product.trace = officeTrace;
@@ -37,6 +38,9 @@ product.placePicker = {
   view, views: VIEWS
 };
 
+const embedded = isEmbedded();
+if (embedded) prepareEmbedded(product);
+
 const engine = new Engine({
   root: document.getElementById('app'),
   product, room: room.config, sites, scenarios: ALL_SCENARIOS, phoneApps,
@@ -44,6 +48,7 @@ const engine = new Engine({
   extras: { mountScreens: installOffice, afterObjects: (e) => mountView(e, e.flat ? '2d' : view) }
 });
 installView(engine, view);
+if (embedded) connectEmbedded(engine);
 // Handy in the console and in the Playwright tests.
 window.sim = engine;
 engine.boot().catch((err) => {

@@ -87,12 +87,13 @@ export function buildDebrief({ product, log, score, seed, mode, links = {}, onRe
   }
 
   root.append(el('div', { class: 'db-buttons' }, [
-    el('button', { class: 'btn btn-primary', type: 'button', onclick: () => onReplay && onReplay() }, [icon('refresh'), 'Replay this seed']),
+    product.onContinue ? el('button', { class: 'btn btn-primary', type: 'button', onclick: () => product.onContinue() }, [icon('play'), 'Continue the course']) : null,
+    el('button', { class: product.onContinue ? 'btn' : 'btn btn-primary', type: 'button', onclick: () => onReplay && onReplay() }, [icon('refresh'), 'Replay this seed']),
     el('button', { class: 'btn', type: 'button', onclick: () => onNewRun && onNewRun() }, [icon('play'), product.newRunLabel || 'New run']),
     onExport ? el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => onExport() }, [icon('download'), 'Export my result']) : null
   ]));
 
-  root.append(el('p', { class: 'db-feedback' }, [
+  if (product.feedback !== false) root.append(el('p', { class: 'db-feedback' }, [
     'Used this with your team or class? ',
     el('a', { href: FEEDBACK_URL, target: '_blank', rel: 'noopener', text: 'Tell me how it went.' })
   ]));

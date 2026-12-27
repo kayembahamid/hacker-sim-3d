@@ -17,7 +17,9 @@ product.
 
 ## The rules this simulation keeps
 
-- **Nothing leaves the browser.** No accounts, no analytics, no trackers, no
+- **Nothing leaves the browser.** (A course page on the same site that holds a
+  drill in a frame is told the result, inside the browser: `content/office/embed.js`.)
+  No accounts, no analytics, no trackers, no
   third party requests of any kind (fonts are self hosted). Progress lives in
   `localStorage` under `hackersnotes3d.`, wrapped in try/catch. The tests fail
   if the page ever requests anything from another origin.
@@ -84,6 +86,7 @@ A drill sets `room` for its usual place and `pin` to insist on it.
 | `?view=both` | The testing room beside yours, with the other side's log. |
 | `?view=2d` | No room, only the screens. |
 | `?track=hacker-methodology` | The six phase course (`scenarios/90x`). |
+| `?embed=1` | Inside a course page on the same site: tells that page when the drill is ready and finished, and hides links that lead away. Does nothing when the drill is opened on its own or framed by another site. |
 
 The course's terminal is scripted by each drill (`terminal.profile`,
 `terminal.command`, `terminal.suggest`). It runs nothing and reaches no
