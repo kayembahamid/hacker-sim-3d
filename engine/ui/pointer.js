@@ -140,7 +140,7 @@ export class CoachPointer {
     if (d && e.overlay && e.overlay.open && load('guide', true) && !UNGUIDED.includes(e.mode)) {
       const want = d.events || [];
       const pick = [...e.overlay.root.querySelectorAll('.ov-buttons [data-emit]')].find((b) => b.dataset.emit && want.includes(b.dataset.emit));
-      if (pick) { this.mark(pick, 'Choose this', e.overlay.root); return; }
+      if (pick) { this.mark(pick, 'Choose this', e.overlay.root, { inside: true }); return; }
       this.clearMark();
       return;
     }
@@ -331,17 +331,20 @@ export class CoachPointer {
     return top && (node === top || node.contains(top) || top.contains(node)) ? node : null;
   }
 
-  mark(node, label, root) {
+  mark(node, label, root, { inside = false } = {}) {
     if (this.marked !== node) {
       this.clearMark();
       this.marked = node;
       node.classList.add('coach-mark');
-      if (this.lastEl !== node) { this.lastEl = node; try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* older browser */ } }
+      if (this.lastEl !== node) { this.lastEl = node; if (!inside) try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* older browser */ } }
     }
     // On a full size device the Back button is right under the keypad or the
     // taskbar, so it says where to go itself instead of having a label on them.
     const { shell } = this.engine;
     if (node === shell.backBtn && this.engine.isMobile()) { shell.nameBack(label); if (this.bubble) { this.bubble.remove(); this.bubble = null; } return; }
+    // The answers on a card are stacked, so a label above one would lie on the
+    // one before it. There the answer carries the label itself.
+    if (inside) { node.dataset.guide = label; if (this.bubble) { this.bubble.remove(); this.bubble = null; } return; }
     this.place(node, label, root);
   }
 
@@ -376,7 +379,7 @@ export class CoachPointer {
 
   clearMark() {
     this.engine.shell.nameBack(null);
-    if (this.marked) { this.marked.classList.remove('coach-mark'); this.marked = null; }
+    if (this.marked) { this.marked.classList.remove('coach-mark'); delete this.marked.dataset.guide; this.marked = null; }
     document.querySelectorAll('.coach-mark').forEach((n) => n.classList.remove('coach-mark'));
     if (this.bubble) { this.bubble.remove(); this.bubble = null; }
   }

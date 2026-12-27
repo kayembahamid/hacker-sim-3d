@@ -537,6 +537,11 @@ kbd { font-family: var(--mono); }
 @keyframes coach-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .coach-bubble.is-below { animation-name: coach-bob-down; }
 @keyframes coach-bob-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+[data-guide]::before {
+  content: attr(data-guide); content: attr(data-guide) / ""; flex: none; margin-right: 10px; padding: 4px 10px; border-radius: 9px;
+  background: var(--accent); color: var(--accent-ink); font: 700 0.85rem/1.25 var(--body, system-ui); white-space: nowrap;
+}
+.btn-primary[data-guide]::before { background: var(--accent-ink); color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .coach-mark, .coach-bubble { animation: none !important; } }
 
 /* The Next button says what comes next, and asks for the press */

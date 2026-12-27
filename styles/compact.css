@@ -195,6 +195,12 @@
 @media (max-width: 479px) {
   .ov-buttons { flex-direction: column; align-items: stretch; gap: 8px; }
   .coach-go { width: 100%; justify-content: center; }
+  .ov-buttons [data-guide] { flex-direction: column; gap: 6px; padding-block: 9px; }
+  .ov-buttons [data-guide]::before { margin: 0; }
+}
+/* Three answers fill a short screen. There they come after the story, not over it. */
+@media (max-height: 619px) {
+  .ov-buttons:has(> :nth-child(3)) { position: static; background: none; }
 }
 @media (max-width: 359px) {
   .who-avatar { display: none; }
