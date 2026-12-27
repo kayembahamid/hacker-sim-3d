@@ -86,12 +86,37 @@ export class CameraRig {
     const rx = g ? g.rotation.x : 0;
     const ry = g ? g.rotation.y : 0;
     if (g) { g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); }
-    const pose = fn(this.viewport());
+    const pose = id === 'overview' && this.free ? this.intoFree(fn) : fn(this.viewport());
     if (g) { g.rotation.set(rx, ry, 0); g.updateMatrixWorld(true); }
     return pose;
   }
 
   isOverview() { return this.currentPose === 'overview' || this.currentPose === null; }
+
+  // The part of the stage the overview may use, in CSS pixels, or null for all
+  // of it. Close ups are not affected: nothing is in front of those.
+  setFree(box) {
+    const key = box ? [box.x, box.y, box.w, box.h].map(Math.round).join() : '';
+    if (key === this.freeKey) return;
+    this.freeKey = key;
+    this.free = box;
+    if (!this.isOverview()) return;
+    if (this.flight) this.flight.to = this.resolve('overview');
+    else if (this.currentPose) this.apply(this.resolve('overview'));
+  }
+
+  // The overview, framed for the free part and then put there: the same
+  // picture, smaller and to one side.
+  intoFree(fn) {
+    const { w, h } = this.viewport();
+    const f = this.free;
+    const pose = fn({ w: f.w, h: f.h, aspect: f.w / f.h });
+    pose.zoom *= f.h / h;
+    const unit = 1 / (pose.zoom * h);
+    const { right, up } = basis(pose.dir, pose.up);
+    pose.target.addScaledVector(right, (w / 2 - (f.x + f.w / 2)) * unit).addScaledVector(up, ((f.y + f.h / 2) - h / 2) * unit);
+    return pose;
+  }
 
   flyTo(id, { duration = 1200, instant = false } = {}) {
     const to = this.resolve(id);

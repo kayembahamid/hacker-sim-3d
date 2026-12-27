@@ -1,6 +1,16 @@
 import { bus } from './bus.js';
 import { el } from './dom.js';
 
+// A phone keeps its shape while its buttons stay big enough to press. Below
+// that (a phone held sideways, a very small phone) it is drawn at this scale
+// and given whatever room there is, and its pages scroll inside it.
+export const MIN_SCALE = 0.72;
+const WIDEST = 640;
+export function reflowed(box, pxWidth) {
+  const k = Math.max(MIN_SCALE, Math.min(1, box.w / pxWidth, box.h / 480));
+  return { k, width: Math.min(box.w / k, box.h / k < 560 ? WIDEST : pxWidth), height: box.h / k };
+}
+
 // A DOM-only screen: same OS-facing interface, no WebGL or model geometry.
 const HEIGHT = { computer: 724, second: 724, phone: 849, deskphone: 343 };
 export class FlatScreen {
@@ -16,15 +26,16 @@ export class FlatScreen {
     this.root.classList.toggle('is-live', !!on);
     this.root.hidden = !on;
   }
-  fullscreen(layer, box, { stretch = false } = {}) {
-    layer.append(this.root);
+  fullscreen(layer, box, { stretch = false, reflow = false } = {}) {
+    if (this.root.parentNode !== layer) layer.append(this.root);
     this.focused = true;
     this.mode = 'fullscreen';
     this.root.classList.add('is-focused');
     this.root.classList.toggle('is-compact', stretch);
     this.k = stretch ? 1 : Math.min(box.w / this.pxWidth, box.h / this.pxHeight);
-    const width = stretch ? box.w : this.pxWidth;
-    const height = stretch ? box.h : this.pxHeight;
+    let width = stretch ? box.w : this.pxWidth;
+    let height = stretch ? box.h : this.pxHeight;
+    if (reflow && this.k < MIN_SCALE) ({ k: this.k, width, height } = reflowed(box, this.pxWidth));
     Object.assign(this.root.style, {
       position: 'absolute', width: `${width}px`, height: `${height}px`,
       left: `${box.x + (box.w - width * this.k) / 2}px`,

@@ -7,7 +7,7 @@ import { bus } from '../core/bus.js';
 // a link to the matching comic episode (Netizen) or Hacker's Notes article
 // (office).
 function playedFor(seconds) {
-  if (seconds < 90) return `${seconds} seconds`;
+  if (seconds < 90) return `${seconds} second${seconds === 1 ? '' : 's'}`;
   const mins = Math.round(seconds / 60);
   return `${mins} minute${mins === 1 ? '' : 's'}`;
 }

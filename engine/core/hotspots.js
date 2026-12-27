@@ -56,6 +56,9 @@ export class Hotspots {
       const x = ((this.anchor.x + 1) / 2) * r.w;
       const y = ((-this.anchor.y + 1) / 2) * r.h;
       node.style.transform = `translate(${x}px, ${y}px)`;
+      // The label goes on the side that has room for it.
+      const free = this.rig.free || { x: 0, w: r.w };
+      node.classList.toggle('is-left', x + 46 + (node.lastChild.offsetWidth || 0) > free.x + free.w - 8);
     }
   }
 }

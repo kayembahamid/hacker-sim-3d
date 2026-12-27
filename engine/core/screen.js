@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { makeScreenBlocker } from './renderer.js';
 import { framePoints } from './cameraRig.js';
+import { MIN_SCALE, reflowed } from './flat.js';
 
 // A real HTML element living on a real surface in the room.
 //
@@ -112,6 +113,10 @@ export class Screen3D {
     const rect = this.projectRect(camera, width, height);
     this.lift(layer);
     this.mode = 'focused';
+    // The window may have been a small one a moment ago.
+    this.root.classList.remove('is-compact');
+    this.root.style.width = `${this.pxWidth}px`;
+    this.root.style.height = `${this.pxHeight}px`;
     this.place(rect.left, rect.top, rect.width / this.pxWidth);
     return rect;
   }
@@ -120,7 +125,7 @@ export class Screen3D {
   // windows, where a projected phone would be too small to use.
   // box is { x, y, w, h }: the part of the stage the device may use, clear of
   // the tools at the top and the Back button at the bottom.
-  fullscreen(layer, box, { stretch = false } = {}) {
+  fullscreen(layer, box, { stretch = false, reflow = false } = {}) {
     this.lift(layer);
     this.mode = 'fullscreen';
     if (stretch) {
@@ -132,8 +137,13 @@ export class Screen3D {
       this.place(box.x, box.y, 1);
       return;
     }
-    const k = Math.min(box.w / this.pxWidth, box.h / this.pxHeight);
-    this.place(box.x + (box.w - this.pxWidth * k) / 2, box.y + (box.h - this.pxHeight * k) / 2, k);
+    let k = Math.min(box.w / this.pxWidth, box.h / this.pxHeight);
+    let width = this.pxWidth;
+    let height = this.pxHeight;
+    if (reflow && k < MIN_SCALE) ({ k, width, height } = reflowed(box, this.pxWidth));
+    this.root.style.width = `${width}px`;
+    this.root.style.height = `${height}px`;
+    this.place(box.x + (box.w - width * k) / 2, box.y + (box.h - height * k) / 2, k);
   }
 
   lift(layer) {

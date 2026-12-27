@@ -338,6 +338,10 @@ export class CoachPointer {
       node.classList.add('coach-mark');
       if (this.lastEl !== node) { this.lastEl = node; try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* older browser */ } }
     }
+    // On a full size device the Back button is right under the keypad or the
+    // taskbar, so it says where to go itself instead of having a label on them.
+    const { shell } = this.engine;
+    if (node === shell.backBtn && this.engine.isMobile()) { shell.nameBack(label); if (this.bubble) { this.bubble.remove(); this.bubble = null; } return; }
     this.place(node, label, root);
   }
 
@@ -371,6 +375,7 @@ export class CoachPointer {
   }
 
   clearMark() {
+    this.engine.shell.nameBack(null);
     if (this.marked) { this.marked.classList.remove('coach-mark'); this.marked = null; }
     document.querySelectorAll('.coach-mark').forEach((n) => n.classList.remove('coach-mark'));
     if (this.bubble) { this.bubble.remove(); this.bubble = null; }

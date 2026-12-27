@@ -8,10 +8,8 @@ export function mountCaptions(node) {
   bus.on('caption', ({ speaker, text, ms }) => {
     clearTimeout(timer);
     clear(node);
-    node.append(
-      speaker ? el('span', { class: 'cap-who', text: speaker }) : null,
-      el('span', { class: 'cap-text', text })
-    );
+    if (speaker) node.append(el('span', { class: 'cap-who', text: speaker }));
+    node.append(el('span', { class: 'cap-text', text }));
     node.classList.add('is-on');
     const dwell = ms ?? Math.min(9000, 2600 + String(text).length * 45);
     timer = setTimeout(() => node.classList.remove('is-on'), dwell);

@@ -14,12 +14,13 @@ import './styles/theme-hacker.css';
 import './styles/engine.css';
 import './styles/os.css';
 import './content/office/office.css';
+import './styles/compact.css';
 
 import { Engine } from './engine/app.js';
 import { product } from './content/office/product.js';
 import { chooseRoom } from './content/office/rooms.js';
 import { dressProduct } from './content/office/dress.js';
-import { VIEWS, viewFrom, installView, mountView } from './content/office/views.js';
+import { VIEWS, viewFrom, installView, mountView, mountLauncher } from './content/office/views.js';
 import { sites } from './content/office/sites/index.js';
 import { ALL_SCENARIOS } from './content/office/scenarios/index.js';
 import { phoneApps, desktopApps } from './content/office/apps.js';
@@ -45,7 +46,7 @@ const engine = new Engine({
   root: document.getElementById('app'),
   product, room: room.config, sites, scenarios: ALL_SCENARIOS, phoneApps,
   desktopApps: (ctx) => desktopApps(ctx, profile),
-  extras: { mountScreens: installOffice, afterObjects: (e) => mountView(e, e.flat ? '2d' : view) }
+  extras: { mountScreens: installOffice, afterObjects: (e) => mountView(e, e.flat ? '2d' : view), onFlat: mountLauncher }
 });
 installView(engine, view);
 if (embedded) connectEmbedded(engine);
@@ -57,11 +58,13 @@ engine.boot().catch((err) => {
   const root = document.getElementById('app');
   const alert = document.createElement('p');
   alert.setAttribute('role', 'alert');
-  alert.textContent = 'The exercise could not start.';
+  alert.className = 'boot-failed';
+  alert.textContent = 'The exercise could not start. ';
   const link = document.createElement('a');
   const url = new URL(window.location.href);
   url.searchParams.set('view', '2d');
   link.href = url.href;
-  link.textContent = 'Try 2D screens';
-  root.replaceChildren(alert, link);
+  link.textContent = 'Continue in 2D';
+  alert.append(link);
+  root.replaceChildren(alert);
 });

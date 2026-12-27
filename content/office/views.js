@@ -65,11 +65,15 @@ export function installView(engine, view) {
 export function mountView(engine, view) {
   if (view === '3d') return;
   attackerLog(engine.shell.stage);
-  if (view !== '2d') return;
-  engine.shell.root.classList.add('is-flat');
+  if (view === '2d') mountLauncher(engine);
+}
+
+// The 2D way to everything in the room. Also called if 3D stops mid drill.
+export function mountLauncher(engine) {
+  engine.shell.setFlat();
   const bar = el('nav', { class: 'flat-launch', 'aria-label': 'Screens and objects' },
-    engine.interaction.list().map((o) => el('button', {
-      type: 'button', dataset: { flatObject: o.id }, onclick: () => { engine.backToRoom(); engine.interaction.activate(o.id); }
+    [...engine.interaction.objects.values()].map((o) => el('button', {
+      type: 'button', hidden: o.available === false, dataset: { flatObject: o.id }, onclick: () => { engine.backToRoom(); engine.interaction.activate(o.id); }
     }, [icon(o.icon), el('span', { text: o.label })])));
   engine.shell.stage.append(bar);
   bus.on('interaction:availability', ({ id, available }) => {

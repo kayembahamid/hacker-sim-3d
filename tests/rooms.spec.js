@@ -149,7 +149,7 @@ test('3D unavailable: same scenario starts automatically in 2D', async ({ page }
   page.on('request', (r) => { if (/\.(glb|ktx2|wasm)(?:$|\?)/i.test(r.url())) assets.push(r.url()); });
   await page.goto('./?scenario=chatbot-data-leak');
   await expect(page.locator('.st-card')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: '3D is unavailable' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '3D unavailable: continue in 2D' })).toBeVisible();
   await expect(page.locator('[name="view"]')).toHaveValue('2d');
   await page.click('.st-mode[data-mode="assessment"]');
   await page.click('.st-go .btn-ghost');

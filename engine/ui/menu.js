@@ -15,10 +15,22 @@ export class GameMenu {
     this.root.append(this.panel);
     parent.append(this.root);
     this.root.addEventListener('pointerdown', (ev) => { if (ev.target === this.root) this.close(); });
-    this.root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); this.close(); } });
+    this.root.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.stopPropagation(); this.close(); }
+      if (ev.key === 'Tab') this.keepFocus(ev);
+    });
+  }
+
+  // Tab goes round the menu, not out of it.
+  keepFocus(ev) {
+    const items = [...this.panel.querySelectorAll('button, a[href]')];
+    const at = items.indexOf(document.activeElement);
+    ev.preventDefault();
+    items[(at + (ev.shiftKey ? -1 : 1) + items.length) % items.length].focus();
   }
 
   open() {
+    this.returnFocus = document.activeElement;
     this.root.hidden = false;
     this.render();
     bus.emit('menu:opened', {});
@@ -27,6 +39,7 @@ export class GameMenu {
   close() {
     this.root.hidden = true;
     bus.emit('menu:closed', {});
+    if (this.returnFocus && this.returnFocus.isConnected) this.returnFocus.focus({ preventScroll: true });
   }
 
   render() {

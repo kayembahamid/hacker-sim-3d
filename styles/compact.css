@@ -1,0 +1,269 @@
+/* =========================================================================
+   Small screens: phones upright and sideways, tablets, short laptops, and any
+   window zoomed to 200%. Loaded last. The rule for "small" is COMPACT_QUERY in
+   engine/app.js, and the sizes in --top-h, --bottom-h and --task-* are measured
+   by Shell.watchClearance(), so nothing here guesses how tall a bar is.
+   ========================================================================= */
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Notches, rounded corners and the bar at the bottom of a phone. */
+.stage-top { padding-top: max(14px, env(safe-area-inset-top)); padding-right: max(16px, env(safe-area-inset-right)); padding-left: max(16px, env(safe-area-inset-left)); }
+.stage-bottom { padding-bottom: max(18px, env(safe-area-inset-bottom)); max-height: calc(100% - var(--top-h, 66px)); }
+.screen-root { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+/* Every tool is big enough for a finger, whatever the window: laptops have
+   touch screens too. */
+.stage-top .tool { height: 44px; min-width: 44px; }
+
+/* ------------------------------------------------------------ loading */
+.loading { padding: 20px; }
+.ld-card { max-width: 420px; }
+.ld-text { max-width: none; font-family: var(--body); font-size: 1rem; letter-spacing: 0; line-height: 1.5; }
+.ld-title { margin: 0; font-family: var(--display); font-size: 1.4rem; line-height: 1.2; color: var(--ink); text-align: center; }
+.boot-failed { padding: 24px; color: var(--ink); }
+
+/* --------------------------------------------------------- title card */
+/* The Start buttons stay in view while the card scrolls under them. */
+.screen-root.is-start { --gap: 20px; place-items: safe center; }
+.st-go { position: sticky; bottom: calc(-1 * var(--gap)); z-index: 1; margin: 0 -26px -26px; padding: 14px 26px 22px; border-radius: 0 0 24px 24px; background: linear-gradient(transparent, var(--panel) 14px); }
+.st-go .btn { min-height: 48px; white-space: nowrap; }
+.st-place { margin: 0; }
+.st-place label { font-size: 0.85rem; }
+.st-place select { min-height: 44px; font-size: 1rem; }
+.st-more summary { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.st-more summary::before { content: '+'; font-weight: 700; color: var(--accent); }
+.st-more[open] summary::before { content: '\2212'; }
+.st-more summary::-webkit-details-marker { display: none; }
+.st-more { margin: -6px 0; }
+.st-notice { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: 1px solid var(--warn-line); border-radius: 14px; background: var(--warn-soft); color: var(--text); }
+.st-notice b { color: var(--ink); }
+.st-notice p { margin: 0 0 4px; font-size: 0.9rem; }
+
+/* ------------------------------------------------- cards that ask */
+/* A long card scrolls; its buttons do not go with it. */
+.ov-card, .menu-panel { overscroll-behavior: contain; }
+.ov-card { --pad: 24px; padding-bottom: 0; }
+.ov-buttons { position: sticky; bottom: 0; margin: 18px calc(-1 * var(--pad)) 0; padding: 12px var(--pad) var(--pad); background: linear-gradient(transparent, var(--panel) 12px); }
+
+/* The guide's card: never taller than the room there is, with its title and
+   its button always in reach. */
+.coach { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.coach-head { position: sticky; top: -12px; z-index: 2; margin: -12px -14px 7px; padding: 8px 8px 4px 14px; border-radius: 16px 16px 0 0; background: var(--panel); }
+.coach-x, .side-collapse { width: 44px; height: 44px; }
+.coach-actions { position: sticky; bottom: -13px; z-index: 2; margin: 11px -14px -13px; padding: 4px 14px 13px; background: linear-gradient(transparent, var(--panel) 10px); }
+.coach-go { min-height: 44px; }
+.stage-bottom > *:not(.coach) { flex: none; }
+
+/* A wide window with a device open: the caption keeps to its side of the
+   buttons in the middle. */
+.sim-app.device-open .captions { max-width: min(34%, 420px, calc(50% - 230px)); }
+
+/* A marker's label changes sides at the edge of the room. */
+.hotspot.is-left .hs-label { left: auto; right: 38px; }
+.room-covered .hotspots { visibility: hidden; }
+
+/* The room on the left, what to do in it on the right. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  .sim-app:not(.is-flat, .device-open).has-coach .stage-bottom { left: auto; right: 0; width: min(440px, 44%); }
+  .sim-app:not(.is-flat, .device-open).has-coach .coach { width: 100%; }
+  .sim-app:not(.is-flat, .device-open).has-coach .other-side { right: auto; left: 14px; }
+}
+@media (min-width: 1280px) and (min-height: 560px) {
+  .sim-app.device-open[data-device="phone"] .coach { max-height: calc(100dvh - var(--top-h, 66px) - 96px); }
+}
+
+/* ----------------------------------------------------- the 2D screens */
+/* The list of screens and the guide's card share the stage. Side by side when
+   there is width for it, one above the other when there is not. */
+.is-flat .layer-webgl, .is-flat .layer-css3d, .is-flat .hotspots, .is-flat .object-label { display: none; }
+.is-flat .stage-top .tools .tool:first-child { display: none; }   /* "Go to" is the same list */
+.flat-launch { top: calc(var(--top-h, 66px) + 8px); bottom: calc(var(--bottom-h, 0px) + 8px); }
+.flat-launch button { min-width: 112px; }
+/* A message pushes the list down instead of lying over it. */
+.is-flat:not(.device-open) .room-banners { top: calc(var(--top-h, 66px) + 4px); }
+.is-flat:has(.room-banner) .flat-launch { top: calc(var(--top-h, 66px) + 82px); }
+
+/* The task, at the top of a small screen while a device is open. */
+.task-now { display: none; }
+
+@media (min-width: 1000px) and (min-height: 560px), (max-height: 559px) and (min-width: 520px) {
+  .is-flat.has-coach:not(.device-open) .flat-launch { left: 16px; right: 50%; bottom: 12px; width: auto; transform: none; }
+  .is-flat.has-coach:not(.device-open) .stage-bottom { left: 50%; right: 0; padding: 8px 16px 12px 8px; max-height: calc(100% - var(--top-h, 66px)); }
+  .is-flat.has-coach:not(.device-open) .coach { width: 100%; max-height: none; }
+  .is-flat.has-coach:not(.device-open) .room-banners { left: 16px; width: calc(50% - 24px); transform: none; }
+}
+/* Upright on a phone the list of screens always keeps a row or two. */
+@media (max-width: 519px), (max-width: 999px) and (min-height: 560px) {
+  .is-flat.has-coach:not(.device-open) .stage-bottom { max-height: 58%; }
+}
+/* The attacker's log (wide screens only) keeps under the list, not under the card. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  .is-flat.has-coach:not(.device-open) .other-side { left: 16px; right: auto; bottom: 12px; width: calc(50% - 24px); }
+  .is-flat.has-coach:not(.device-open) .flat-launch { bottom: 140px; }
+}
+@media (min-width: 1000px) and (max-height: 559px) { .other-side { display: none; } }
+
+@media (max-width: 999px), (max-height: 559px) {
+  .stage-top { padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); align-items: center; }
+  .stage-bottom { padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .side { padding-bottom: env(safe-area-inset-bottom); margin-top: 0; }
+  .side-sheet-toggle { min-height: 44px; padding: 0; }
+  .side.is-open { overflow-y: auto; }
+  .side.is-open .side-body { flex: none; overflow: visible; }
+  .so-hint { min-height: 44px; }
+
+  /* Before the start there is no story yet, and the card needs the room. */
+  .sim-app.is-title .side { display: none; }
+  /* The guide's card says the same as the panel's "Your move". One is enough. */
+  .sim-app.has-coach .side:not(.is-open) :is(.side-progress, .side-objective) { display: none; }
+
+  .screen-root.is-start { --gap: max(12px, env(safe-area-inset-bottom)); padding: 12px max(12px, env(safe-area-inset-right)) var(--gap) max(12px, env(safe-area-inset-left)); }
+  .st-card { padding: 20px 18px; gap: 12px; }
+  .st-go { margin: 0 -18px -20px; padding: 14px 18px 16px; }
+  .overlay, .menu-overlay { padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .ov-card { --pad: 18px; padding-bottom: 0; max-height: 100%; }
+  .menu-panel { max-height: 100%; }
+  .debrief { padding-inline: 16px; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+
+  .sim-app.device-open .task-now:not([hidden]) {
+    display: flex; align-items: center; gap: 8px; order: 3; flex: 1 0 100%; min-height: 44px; min-width: 0; padding: 5px 12px; text-align: left;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--ink); font-weight: 600; font-size: 0.88rem; line-height: 1.3;
+  }
+  .sim-app.device-open .stage-top { flex-wrap: wrap; background: var(--ground); }
+  .task-now .icon { color: var(--accent); }
+  .tn-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .task-now.is-open .tn-text { -webkit-line-clamp: none; }
+
+  /* What someone says takes the task's place for as long as it is up, so it
+     never lies over a taskbar, a keypad or a Send button. */
+  .sim-app.device-open .captions {
+    position: fixed; left: calc(var(--task-x, 10px)); top: var(--task-y, 60px); bottom: auto; right: auto;
+    width: var(--task-w, calc(100% - 20px)); max-width: none; min-height: var(--task-h, 44px); padding: 6px 12px; border-radius: 12px;
+    display: grid; align-content: center; background: #050a08; border: 1px solid var(--accent); font-size: 0.88rem; line-height: 1.35;
+  }
+  .sim-app.device-open .captions > * { display: inline; }
+  .sim-app.device-open .captions:not(.is-on) { visibility: hidden; }
+
+  .back-btn kbd { display: none; }   /* no Esc key to press here */
+  .coach { width: min(560px, 100%); }
+}
+
+/* A small laptop or a tablet sideways: the tools keep to one row. */
+@media (min-width: 1000px) and (max-width: 1239px) {
+  .stage-top .tool { width: 44px; min-width: 44px; padding: 0; justify-content: center; }
+}
+
+/* Sideways on a phone, or a window zoomed to 200%: every row counts. */
+@media (max-height: 559px) {
+  .stage-top { padding-block: max(5px, env(safe-area-inset-top)) 5px; }
+  .stage-bottom { padding-block: 5px max(6px, env(safe-area-inset-bottom)); }
+  .side-objective { padding-block: 6px 10px; }
+  .ov-title { margin: 8px 0 6px; font-size: 1.3rem; }
+  .ov-buttons { padding-block: 10px 12px; margin-top: 8px; }
+  .st-title { font-size: 1.6rem; }
+  .start { width: min(720px, 100%); }
+  .st-card { gap: 9px; padding-top: 14px; }
+  .st-player { padding: 6px 10px; }
+  .st-modes { grid-template-columns: repeat(3, 1fr); }
+  .coach-why { display: flex; }
+}
+@media (max-height: 559px) and (min-width: 520px) {
+  .sim-app.device-open .stage-top { flex-wrap: nowrap; }
+  .sim-app.device-open .task-now:not([hidden]) { order: 0; flex: 1 1 0; }
+  /* In the 3D room the card sits beside the room, not on it. */
+  .sim-app:not(.is-flat, .device-open).has-coach .stage-bottom { left: auto; right: 0; width: min(420px, 52%); }
+}
+
+/* On a short screen what someone says is set smaller, and sideways it goes
+   under the room or the list, so the guide's card keeps its words. */
+@media (max-height: 619px) {
+  .sim-app:not(.device-open) .captions { padding: 6px 12px; font-size: 0.88rem; line-height: 1.35; }
+}
+@media (max-height: 559px) and (min-width: 520px) {
+  .sim-app:not(.device-open).has-coach .captions { position: fixed; left: 12px; right: auto; bottom: calc(52px + env(safe-area-inset-bottom)); width: calc(48% - 20px); max-width: none; max-height: 40%; }
+  .is-flat.has-coach:not(.device-open):has(.captions.is-on) .flat-launch { bottom: 92px; }
+}
+
+@media (max-width: 420px) {
+  .stage-top { gap: 4px; }
+  .stage-top .tools { gap: 4px; }
+  .tool { min-width: 44px; padding: 0; }
+  .st-go .btn { padding: 0 12px; }
+}
+/* Two answers side by side need the width for it. */
+@media (max-width: 479px) {
+  .ov-buttons { flex-direction: column; align-items: stretch; gap: 8px; }
+  .coach-go { width: 100%; justify-content: center; }
+}
+@media (max-width: 359px) {
+  .who-avatar { display: none; }
+  .who { padding: 0 2px; min-height: 44px; border: 0; background: none; box-shadow: none; }
+  .who-time { margin: 0; padding: 0; border: 0; }
+  .st-go .btn { flex: 1 1 100%; }
+}
+
+/* ------------------------------------------------------- the computer */
+/* Its taskbar: the start button becomes a mark, the apps scroll, the clock
+   keeps its place. */
+.dk-start-icon { display: none; }
+.desktop-os.is-compact .dk-taskbar { gap: 4px; padding: 0 4px; }
+.desktop-os.is-compact .dk-tasks { min-width: 0; overflow-x: auto; justify-content: safe center; scrollbar-width: none; }
+.desktop-os.is-compact .dk-task { flex: none; width: 44px; height: 44px; }
+.desktop-os.is-compact .dk-tray { flex: none; gap: 2px; padding: 0 4px 0 0; }
+.desktop-os.is-compact .dk-bell { width: 44px; height: 44px; }
+.desktop-os.is-compact .dk-close { width: 44px; height: 40px; }
+.desktop-os.is-compact .dk-clock { white-space: nowrap; }
+.desktop-os.is-compact .dk-start { flex: none; min-width: 44px; height: 44px; white-space: nowrap; }
+/* A message waits above the guide's label, not under it. */
+.desktop-os.is-compact .dk-toasts { right: 8px; }
+.desktop-os.is-compact:has(.dk-taskbar .coach-mark) .dk-toasts { bottom: 112px; }
+@container screen (max-width: 720px) {
+  .desktop-os.is-compact .dk-start { width: 44px; padding: 0; display: grid; place-items: center; }
+  .desktop-os.is-compact .dk-start-logo, .desktop-os.is-compact .dk-clock { display: none; }
+  .desktop-os.is-compact .dk-start-icon { display: inline-flex; }
+}
+.screen3d-computer, .screen3d-second, .screen3d-phone { container: screen / size; }
+
+/* ---------------------------------------------------------- the phone */
+/* Held sideways it is wide and short. Its pages scroll, and the lock screen
+   puts the clock beside the keypad. */
+@container screen (max-height: 700px) {
+  .ph-lock { padding: 0 16px 10px; }
+  .ph-lock-time { font-size: 44px; }
+  .ph-lock-clock { margin-top: 2px; }
+  .ph-lock-auth { gap: 5px; margin-top: 4px; }
+  .ph-pad { gap: 6px 18px; }
+  .ph-home { overflow-y: auto; }
+  .ph-dock { flex: none; }
+  .ph-grid { margin-bottom: 16px; }
+  .call-screen { padding: 56px 22px 20px; overflow-y: auto; justify-content: flex-start; gap: 14px; }
+  .call-screen .call-actions { margin-top: auto; position: sticky; bottom: 0; }
+  .call-avatar { width: 56px; height: 56px; font-size: 24px; margin-bottom: 0; }
+  .ph-sheet { max-height: calc(100% - 16px); overflow-y: auto; }
+}
+@container screen (max-height: 340px) and (min-width: 480px) {
+  .ph-pad { grid-template-columns: repeat(6, auto); gap: 6px; }
+  .ph-pad > :not(.ph-key) { display: none; }
+}
+@container screen (max-height: 520px) and (max-width: 479px) {
+  .ph-lock-time { font-size: 34px; line-height: 1.1; }
+  .ph-pad { gap: 3px 18px; }
+  .ph-pad .ph-key { width: 56px; height: 56px; }
+}
+@container screen (max-height: 560px) and (min-width: 480px) {
+  .ph-status { height: 30px; padding-top: 4px; }
+  .ph-island { display: none; }
+  .ph-lock { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 24px; padding: 0 28px 8px; }
+  .ph-lock-clock { grid-area: 1 / 1; }
+  .ph-lock-notes { grid-area: 2 / 1; }
+  .ph-lock-auth { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .ph-grid { grid-template-columns: repeat(6, 1fr); }
+  .call-screen { padding: 34px 28px 14px; }
+}
+
+/* An icon alone still has its name for a screen reader. */
+@media (max-width: 1239px), (max-height: 559px) {
+  .stage-top .tool { position: relative; }
+  .stage-top .tool-label { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

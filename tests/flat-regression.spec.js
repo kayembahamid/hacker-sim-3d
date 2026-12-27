@@ -90,8 +90,9 @@ test('3D asset failure shows an accessible retry and same-scenario 2D link', asy
   await page.goto('./?scenario=chatbot-data-leak&seed=review-seed');
   const alert = page.getByRole('alert').filter({ hasText: 'The 3D room did not load' });
   await expect(alert).toBeVisible();
-  await expect(alert.getByRole('link', { name: 'Retry' })).toBeVisible();
-  const link = alert.getByRole('link', { name: 'Use 2D screens' });
+  await expect(alert.getByRole('heading', { name: '3D unavailable: continue in 2D' })).toBeVisible();
+  await expect(alert.getByRole('link', { name: 'Try 3D again' })).toBeVisible();
+  const link = alert.getByRole('link', { name: 'Continue in 2D' });
   const url = new URL(await link.getAttribute('href'));
   expect(url.searchParams.get('scenario')).toBe('chatbot-data-leak');
   expect(url.searchParams.get('seed')).toBe('review-seed');

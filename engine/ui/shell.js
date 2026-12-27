@@ -55,6 +55,65 @@ export class Shell {
     bus.on('scenario:start', () => { this.checkItems = null; this.renderChecklist(); clear(this.banner); this.renderSteps(null); });
     bus.on('steps', (d) => this.renderSteps(d));
     bus.on('coach:autoride', ({ ms }) => this.countdown(ms));
+    bus.on('overlay:opened', () => this.setDialog('.overlay'));
+    bus.on('overlay:closed', () => this.setDialog(null));
+    bus.on('menu:opened', () => this.setDialog('.menu-overlay'));
+    bus.on('menu:closed', () => this.setDialog(null));
+    this.watchClearance();
+  }
+
+  // ------------------------------------------------------ what is in front
+  // Whatever is behind the title card, the debrief or an open dialog cannot be
+  // reached by Tab or by a screen reader until it is in front again.
+  setCover(cover) { this.cover = cover; this.renderInert(); }
+
+  setDialog(selector) { this.dialog = selector; this.renderInert(); }
+
+  renderInert() {
+    const { dialog, cover } = this;
+    this.side.inert = !!(dialog || cover);
+    for (const node of this.stage.children) {
+      node.inert = dialog ? !node.matches(dialog)
+        : cover === 'title' ? !node.matches('.screen-root, .stage-top, .menu-overlay, .overlay, .loading')
+          : cover === 'debrief' ? !node.matches('.screen-root, .menu-overlay, .overlay')
+            : false;
+    }
+  }
+
+  // How much of the stage the bars at the top and the bottom take, measured,
+  // so a device never lies under them. The numbers go to the stylesheet too.
+  clearance() {
+    return { top: this.top.offsetHeight, bottom: this.bottom.offsetHeight };
+  }
+
+  // Where the guide's card is, in the stage, or null when it is put away.
+  cardBox() {
+    if (this.coach.hidden || !this.coach.offsetParent) return null;
+    const stage = this.stage.getBoundingClientRect();
+    const card = this.coach.getBoundingClientRect();
+    return { left: card.left - stage.left, top: card.top - stage.top, w: card.width, h: card.height };
+  }
+
+  watchClearance() {
+    if (!window.ResizeObserver) return;
+    const seen = new ResizeObserver(() => {
+      const { top, bottom } = this.clearance();
+      const task = this.task.offsetParent ? this.task : null;
+      const set = (name, value) => this.stage.style.setProperty(name, `${value}px`);
+      set('--top-h', top); set('--bottom-h', bottom);
+      set('--task-x', task ? task.offsetLeft : 0); set('--task-y', task ? task.offsetTop : top);
+      set('--task-w', task ? task.offsetWidth : 0); set('--task-h', task ? task.offsetHeight : 0);
+      if (this.onClearance) this.onClearance();
+    });
+    for (const node of [this.top, this.bottom, this.task, this.coach, this.stage]) seen.observe(node);
+  }
+
+  // No room to go back to on the 2D screens.
+  setFlat() { this.root.classList.add('is-flat'); this.nameBack(null); }
+
+  nameBack(text) {
+    const name = text || (this.root.classList.contains('is-flat') ? 'Back to all screens' : 'Back to the room');
+    if (this.backLabel.textContent !== name) this.backLabel.textContent = name;
   }
 
   // The steps of the scenario, ticked off as they are done, with the one to do
@@ -190,6 +249,9 @@ export class Shell {
 
   setObjective(text) {
     this.objText.textContent = text || '';
+    this.taskText.textContent = text || '';
+    this.task.hidden = !text;
+    this.toggleTask(false);
     this.hintText.hidden = true;
     this.hintBtn.hidden = true;
     this.pendingHint = null;
@@ -254,10 +316,18 @@ export class Shell {
     this.guideBtn = el('button', { class: 'tool', type: 'button', onclick: () => this.toggleGuide() }, [icon('compass'), el('span', { class: 'tool-label', text: 'Guide' })]);
     this.menuBtn = el('button', { class: 'tool', type: 'button', 'aria-label': 'Game menu', onclick: () => bus.emit('menu:open', {}) }, [icon('menu')]);
 
+    this.backLabel = el('span', { text: 'Back to the room' });
     this.backBtn = el('button', {
       class: 'back-btn', type: 'button', hidden: true,
       onclick: () => bus.emit('room:back', {})
-    }, [icon('back'), el('span', { text: 'Back to the room' }), el('kbd', { text: 'Esc' })]);
+    }, [icon('back'), this.backLabel, el('kbd', { text: 'Esc' })]);
+    // The task, for a small screen with a device open, where the story panel
+    // has no room. Two lines of it, or all of it when pressed.
+    this.taskText = el('span', { class: 'tn-text' });
+    this.task = el('button', {
+      class: 'task-now', type: 'button', hidden: true, 'aria-expanded': 'false',
+      onclick: () => this.toggleTask()
+    }, [icon('target'), el('span', { class: 'sr', text: 'Your move:' }), this.taskText]);
     this.buildNext();
     this.buildCoach();
     this.captions = el('div', { class: 'captions', role: 'status', 'aria-live': 'polite' });
@@ -268,16 +338,14 @@ export class Shell {
       class: 'tool story-open', type: 'button', 'aria-label': 'Show the story panel',
       onclick: () => { this.collapsed = false; save('sideCollapsed', false); this.applyCollapsed(); }
     }, [icon('forward'), el('span', { class: 'tool-label', text: 'Story' })]);
-    this.stage = el('main', { class: 'stage', id: 'stage' }, [
-      this.layers,
-      el('div', { class: 'stage-top ui-layer' }, [
-        el('div', { class: 'stage-top-left' }, [this.storyBtn, this.who]),
-        el('div', { class: 'tools' }, [this.placesBtn, this.guideBtn, this.textBtn, this.soundBtn, this.menuBtn]),
-        this.placesMenu
-      ]),
-      this.banner,
-      el('div', { class: 'stage-bottom ui-layer' }, [this.nextBtn, this.coach, this.coachPeek, this.captions, this.backBtn])
+    this.top = el('div', { class: 'stage-top ui-layer' }, [
+      el('div', { class: 'stage-top-left' }, [this.storyBtn, this.who]),
+      this.task,
+      el('div', { class: 'tools' }, [this.placesBtn, this.guideBtn, this.textBtn, this.soundBtn, this.menuBtn]),
+      this.placesMenu
     ]);
+    this.bottom = el('div', { class: 'stage-bottom ui-layer' }, [this.nextBtn, this.coach, this.coachPeek, this.captions, this.backBtn]);
+    this.stage = el('main', { class: 'stage', id: 'stage' }, [this.layers, this.top, this.banner, this.bottom]);
 
     window.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
@@ -288,6 +356,12 @@ export class Shell {
     document.addEventListener('pointerdown', (ev) => {
       if (!this.placesMenu.hidden && !ev.target.closest('.places') && !ev.target.closest('.tool')) this.togglePlaces(false);
     });
+  }
+
+  toggleTask(force) {
+    const open = force ?? this.task.getAttribute('aria-expanded') !== 'true';
+    this.task.setAttribute('aria-expanded', String(open));
+    this.task.classList.toggle('is-open', open);
   }
 
   renderSound(muted) {
@@ -394,13 +468,14 @@ export class Shell {
   renderCoach() {
     const d = this.coachData;
     const active = !!(this.guide && d && !this.pendingNext);
-    if (!active) { this.coach.hidden = true; this.coachPeek.hidden = true; return; }
+    if (!active) { this.coach.hidden = true; this.coachPeek.hidden = true; this.root.classList.remove('has-coach'); return; }
     // On a wide screen the phone leaves room beside it, so the card stays up,
     // docked to the right, and the player can read the step while doing it.
     const docked = this.deviceId === 'phone' && window.matchMedia('(min-width: 1280px) and (min-height: 560px)').matches;
     const collapsed = this.coachDismissed || (this.deviceOpen && !this.coachForceOpen && !docked);
     this.coachPeek.hidden = !collapsed;
     this.coach.hidden = collapsed;
+    this.root.classList.toggle('has-coach', !collapsed);
     if (collapsed) return;
 
     // Step 2 of 4, with a bar that fills as steps are done and blinks on this one.
@@ -513,8 +588,8 @@ export class Shell {
   }
 
   // A notification in the room itself: something is happening over there.
-  roomBanner({ title, body, icon: iconName = 'bell', action, onAction, ms = 6000 }) {
-    const node = el('div', { class: 'room-banner' }, [
+  roomBanner({ title, body, icon: iconName = 'bell', action, onAction, ms = 6000, always = false }) {
+    const node = el('div', { class: `room-banner${always ? ' is-always' : ''}` }, [
       el('span', { class: 'rb-icon' }, [icon(iconName)]),
       el('span', { class: 'rb-text' }, [el('b', { text: title }), body ? el('span', { text: body }) : null]),
       action ? el('button', { class: 'rb-action', type: 'button', text: action, onclick: () => { node.remove(); onAction && onAction(); } }) : null

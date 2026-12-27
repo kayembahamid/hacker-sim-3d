@@ -461,6 +461,9 @@
 .desktop-os.is-compact .ox-page, .desktop-os.is-compact .ox-app { overflow-x: hidden; }
 .desktop-os.is-compact .ox-table, .desktop-os.is-compact .sh-grid-wrap, .desktop-os.is-compact .in-table { display: block; max-width: 100%; overflow-x: auto; }
 .desktop-os.is-compact .ox-compare { grid-template-columns: 1fr; }
+/* A state that does not fit beside its row goes under it, whole. */
+.desktop-os.is-compact .ox-row { flex-wrap: wrap; }
+.desktop-os.is-compact .ox-row-main { flex: 1 1 150px; }
 .desktop-os.is-compact .tc-side { position: static; width: 100%; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--dk-line); }
 .desktop-os.is-compact .app-teamchat { display: flex; flex-direction: column; }
 .desktop-os.is-compact .tc-row { flex: none; white-space: nowrap; }

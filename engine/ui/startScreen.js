@@ -26,7 +26,7 @@ function placePicker(picker) {
   ]);
 }
 
-export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun, seed }) {
+export function buildStartScreen({ product, intro, defaultMode, onStart, onRetry3D, lastRun, seed }) {
   const modes = product.modes;
   let mode = modes.find((m) => m.id === defaultMode) ? defaultMode : modes[1 % modes.length].id;
 
@@ -49,10 +49,9 @@ export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun
     }
   }, [el('strong', { text: m.label }), el('span', { text: m.desc })]));
 
-  const start = (sound) => {
-    const seed = (seedInput.value || makeSeedWords()).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || makeSeedWords();
-    onStart({ seed, mode, sound });
-  };
+  const chosenSeed = () => (seedInput.value || makeSeedWords()).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || makeSeedWords();
+  const start = (sound) => onStart({ seed: chosenSeed(), mode, sound });
+  const notice = product.viewNotice;
 
   const root = el('div', { class: 'start' }, [
     el('div', { class: 'st-card' }, [
@@ -66,7 +65,10 @@ export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun
           el('small', { text: (intro && intro.role) || product.player.bio })
         ])
       ]),
-      product.viewNotice ? el('p', { class: 'st-note', role: 'status', text: product.viewNotice }) : null,
+      notice ? el('div', { class: 'st-notice', role: 'status' }, [
+        el('b', { text: notice.title }), el('p', { text: notice.text }),
+        el('button', { class: 'btn btn-ghost', type: 'button', text: notice.retry, onclick: () => onRetry3D({ seed: chosenSeed(), mode }) })
+      ]) : null,
       placePicker(product.placePicker),
       el('div', { class: 'st-modes', role: 'radiogroup', 'aria-label': product.modeLabel || 'Difficulty' }, modeButtons),
       el('details', { class: 'st-more' }, [
@@ -79,11 +81,12 @@ export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun
         el('p', { class: 'st-help', id: 'seed-help', text: product.seedHelp || 'The seed decides which scams turn up, in what order, and which tricks they use. Same seed, same run.' })
       ]),
       lastRun ? el('p', { class: 'st-last' }, [icon('star'), `Last run: ${lastRun.stars} of ${lastRun.maxStars} stars on seed ${lastRun.seed}.`]) : null,
+      el('p', { class: 'st-note', text: product.fictionNote }),
+      // Last, and always in view: the card scrolls under them on a small screen.
       el('div', { class: 'st-go' }, [
         el('button', { class: 'btn btn-primary st-play', type: 'button', onclick: () => start(true) }, [icon('soundOn'), product.startLabel || 'Start with sound']),
         el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => start(false) }, [icon('soundOff'), 'Start muted'])
-      ]),
-      el('p', { class: 'st-note', text: product.fictionNote })
+      ])
     ])
   ]);
   return root;

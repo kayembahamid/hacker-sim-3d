@@ -38,6 +38,18 @@ import { CoachPointer } from './ui/pointer.js';
 // sideways, and tablets held upright. One rule, so the CSS and this cannot drift.
 export const COMPACT_QUERY = '(max-width: 999px), (max-height: 559px)';
 
+// How long the room may load without getting any further before the player is
+// offered the 2D screens. It keeps loading behind the offer.
+const STALL_MS = 9000;
+
+// Give a live object another one's behaviour, for the code that already holds it.
+function standIn(live, other, props) {
+  for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(other))) {
+    if (name !== 'constructor') live[name] = (...args) => other[name](...args);
+  }
+  for (const name of props) Object.defineProperty(live, name, { configurable: true, get: () => other[name], set: (v) => { other[name] = v; } });
+}
+
 // The engine. The product (room, cast, apps, scenarios, sites, copy) is
 // injected: Netizen passes the bedroom, Hacker's Notes passes the office, and
 // the engine knows nothing about either.
@@ -71,8 +83,7 @@ export class Engine {
         catch (err) {
           console.warn('[engine] 3D unavailable, using 2D screens:', err.message);
           this.flat = true;
-          if (this.product.placePicker) this.product.placePicker.view = '2d';
-          this.product.viewNotice = '3D is unavailable on this device. You can complete the same drill using 2D screens.';
+          this.noteFlat();
         }
       }
       if (this.flat) this.buildFlatStage();
@@ -128,6 +139,9 @@ export class Engine {
     const { webgl, css, resize } = this.renderers;
     this.webgl = webgl;
     this.css = css;
+    // The graphics card can give up at any moment: a phone short of memory, a
+    // driver restart, a laptop waking up.
+    webgl.domElement.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); this.lose3D(); });
     this.resizeRenderers = resize;
     this.focusLayer = el('div', { class: 'focus-layer' });
     layers.append(this.focusLayer);
@@ -157,35 +171,101 @@ export class Engine {
       ])
     ]);
     this.shell.stage.append(this.loading);
+    if (!this.flat) this.watchLoading();
+  }
+
+  // A room that has stopped loading looks the same as one that is slow, and
+  // some failures never report back (a blocked worker, a stuck download). The
+  // player always gets a way on.
+  watchLoading() {
+    this.lastProgress = performance.now();
+    this.stallTimer = setInterval(() => {
+      if (performance.now() - this.lastProgress < STALL_MS) return;
+      clearInterval(this.stallTimer);
+      this.loading.querySelector('.ld-text').textContent = 'The 3D room is taking longer than usual. You can wait, or continue in 2D: it is the same drill.';
+      this.loading.querySelector('.ld-card').append(el('a', { class: 'btn btn-primary ld-flat', href: this.linkFor('2d'), text: 'Continue in 2D' }));
+      bus.emit('engine:slow', {});
+    }, 500);
+  }
+
+  // This page again in another view, with the same drill, place and seed.
+  linkFor(view, seed) {
+    const url = new URL(window.location.href);
+    if (view) url.searchParams.set('view', view); else url.searchParams.delete('view');
+    if (seed) url.searchParams.set('seed', seed);
+    return url.href;
   }
 
   hideLoading() {
+    clearInterval(this.stallTimer);
     this.loading.classList.add('is-done');
     setTimeout(() => this.loading.remove(), 600);
   }
 
   loadingFailed(err) {
-    this.loading.querySelector('.ld-text').textContent = this.flat
-      ? 'The exercise did not start. Try refreshing or return to the catalogue.'
-      : 'The 3D room did not load. Retry, or play the same exercise using 2D screens.';
+    clearInterval(this.stallTimer);
     this.loading.classList.add('is-error');
     this.loading.setAttribute('role', 'alert');
-    const url = new URL(window.location.href);
     const card = this.loading.querySelector('.ld-card');
-    card.append(el('a', { class: 'btn btn-ghost', href: url.href, text: 'Retry' }));
-    if (!this.flat) {
-      url.searchParams.set('view', '2d');
-      card.append(el('a', { class: 'btn btn-primary', href: url.href, text: 'Use 2D screens' }));
+    card.querySelector('.ld-flat')?.remove();
+    const text = card.querySelector('.ld-text');
+    if (this.flat) text.textContent = 'The exercise did not start. Try refreshing or return to the catalogue.';
+    else {
+      text.before(el('h1', { class: 'ld-title', text: '3D unavailable: continue in 2D' }));
+      text.textContent = 'The 3D room did not load. The 2D screens play the same drill, with the same seed and the same score.';
+      card.append(el('a', { class: 'btn btn-primary', href: this.linkFor('2d'), text: 'Continue in 2D' }));
     }
+    card.append(el('a', { class: 'btn btn-ghost', href: window.location.href, text: this.flat ? 'Retry' : 'Try 3D again' }));
     if (this.product.home) card.append(el('a', { href: this.product.home, text: 'Back to the site' }));
     bus.emit('engine:error', { message: String(err && err.message) });
+  }
+
+  // The title card says why there is no room, and offers another try.
+  noteFlat() {
+    if (this.product.placePicker) this.product.placePicker.view = '2d';
+    this.product.viewNotice = {
+      title: '3D unavailable: continue in 2D',
+      text: 'This device or browser could not run the 3D room. The drill is the same on 2D screens, with the same seed and the same score.',
+      retry: 'Try 3D again'
+    };
+  }
+
+  // The 3D room stopped while it was in use. Everything a player can press is
+  // ordinary HTML, so the run carries on where it was, on 2D screens: same
+  // drill, same step, same score. Only the picture of the room goes.
+  lose3D() {
+    if (this.flat) return;
+    console.warn('[engine] 3D stopped, carrying on with 2D screens');
+    if (!this.overlay) { window.location.replace(this.linkFor('2d')); return; }   // still loading
+    this.flat = true;
+    this.hotspots.clear();
+    this.interaction.clearHover();
+    // The runner and the actions already hold these three, so they stay the
+    // same objects and take on the 2D way of doing things.
+    const rig = new FlatRig();
+    rig.poses = new Set(this.rig.resolvers.keys());
+    rig.currentPose = this.rig.flight ? this.rig.flight.id : this.rig.currentPose || 'overview';
+    const interaction = new FlatInteraction({ container: this.shell.stage, rig });
+    interaction.objects = this.interaction.objects;
+    const landed = this.rig.flight;
+    standIn(this.rig, rig, ['currentPose', 'flight', 'poses']);
+    standIn(this.interaction, interaction, []);
+    standIn(this.hotspots, new FlatHotspots(this.shell.stage), []);
+    if (this.extras.onFlat) this.extras.onFlat(this);
+    this.shell.renderInert();   // the new list of screens too, if a card is open
+    if (landed) { bus.emit('camera:flightEnd', { pose: landed.id }); landed.resolve(true); }
+    this.setLiveScreen(this.screens[rig.currentPose] ? rig.currentPose : null);
+    this.noteFlat();
+    if (this.shell.root.classList.contains('is-title')) this.showStart();
+    else this.shell.roomBanner({ title: '3D stopped: you are now in 2D', body: 'Nothing is lost. Carry on where you were.', icon: 'info', ms: 9000, always: true });
+    bus.emit('engine:flat', {});
   }
 
   async loadRoom() {
     const url = `${import.meta.env.BASE_URL}${this.roomConfig.url}`;
     this.room = await loadBakedRoom(url, {
       renderer: this.webgl,
-      onProgress: (f) => { this.loadBar.style.width = `${Math.round(f * 100)}%`; }
+      onProgress: (f) => { this.lastProgress = performance.now(); this.loadBar.style.width = `${Math.round(f * 100)}%`; }
     });
     this.tilt.add(this.room.root);
     this.roomMaterials = this.room.materials;
@@ -259,10 +339,11 @@ export class Engine {
     this.interaction.setEnabled(!id);
     this.shell.root.classList.toggle('device-open', !!id);
     this.shell.root.dataset.device = id || '';
-    if (id) this.layoutLiveScreen();
     if (this.tintTarget) this.tintTarget.setScalar(id ? 0.42 : 1);
     this.dirty = true;
     bus.emit('device:live', { id });
+    // Last, when the guide's card has stepped aside and the bars have settled.
+    if (id) this.layoutLiveScreen();
   }
 
   layoutLiveScreen() {
@@ -273,19 +354,33 @@ export class Engine {
     const h = this.focusLayer.clientHeight;
     if (this.isMobile()) {
       // Phone first: on a small screen the device fills the stage, between
-      // the tools at the top and the Back button at the bottom.
-      const short = h < 560;   // a phone held sideways
-      const top = short ? 50 : 58;
-      // A finished step's Next button sits at the bottom: the device makes
-      // room for it instead of lying underneath its own controls.
-      const next = this.shell.pendingNext ? (this.shell.nextBtn.offsetHeight || (short ? 64 : 92)) + 10 : 0;
-      const bottom = (short ? 50 : 64) + next;
-      screen.fullscreen(this.focusLayer, { x: 0, y: top, w, h: Math.max(200, h - top - bottom) }, { stretch: this.flat ? id === 'computer' || id === 'second' : id !== 'phone' });
+      // what is really at the top (tools, the task) and what is really at the
+      // bottom (Back, a finished step's Next), however tall those are today.
+      const { top, bottom } = this.shell.clearance();
+      const wide = id === 'computer' || id === 'second';
+      const card = this.shell.cardBox();   // docked beside a phone on a wide window
+      screen.fullscreen(this.focusLayer, { x: 0, y: top, w: card && card.left > w / 2 ? card.left - 12 : w, h: Math.max(160, h - top - bottom) }, { stretch: this.flat ? wide : id !== 'phone', reflow: id === 'phone' });
     } else {
       screen.focus(this.focusLayer, this.rig.camera, w, h);
     }
     const os = id === 'phone' ? this.phoneOS : this.desktopOS;
     if (os && os.setScale) os.setScale(screen.k || 1);
+  }
+
+  // The guide's card and the room share the stage: the room moves into the part
+  // the card leaves free, if that part is big enough to be worth looking at.
+  clearRoom() {
+    if (this.flat || this.liveScreen) return;
+    const { w, h } = this.rig.viewport();
+    const card = this.shell.cardBox();
+    const { top, bottom } = this.shell.clearance();
+    let free = null;
+    if (card && card.left > w * 0.4) free = { x: 0, y: top, w: card.left, h: h - top };
+    else if (card && card.top - top > h * 0.28) free = { x: 0, y: top, w, h: card.top - top };
+    else if (this.isMobile() && !card) free = { x: 0, y: top, w, h: h - top - bottom };
+    this.rig.setFree(free);
+    // A very small screen has the card and nothing else: no markers round it.
+    this.shell.root.classList.toggle('room-covered', !!card && !free && this.isMobile());
   }
 
   // The focused screen is a flat overlay, so it is laid over the projected quad
@@ -346,7 +441,7 @@ export class Engine {
       kicker: card.kicker || 'Up close', title: card.title, body: card.body,
       image: card.image ? `${import.meta.env.BASE_URL}${card.image}` : null, imageAlt: card.imageAlt,
       verdict: 'neutral', wide: !!card.image,
-      choices: (card.choices || [{ id: 'close', label: 'Back to the room', primary: true }])
+      choices: (card.choices || [{ id: 'close', label: this.flat ? 'Back to all screens' : 'Back to the room', primary: true }])
     });
     const picked = (card.choices || []).find((c) => c.id === choice);
     if (picked && picked.emit) bus.emit(picked.emit, { object: id, choice });
@@ -387,6 +482,10 @@ export class Engine {
     // The Next button comes and goes, so a device open on a small screen is laid
     // out again each time (after the shell has shown or hidden it).
     for (const ev of ['stage:complete', 'coach:step', 'coach:next']) bus.on(ev, () => setTimeout(() => { if (this.liveScreen) this.layoutLiveScreen(); }, 0));
+    this.shell.onClearance = () => {
+      if (this.liveScreen && this.isMobile()) this.layoutLiveScreen();
+      this.clearRoom();
+    };
     this.screenRoot = el('div', { class: 'screen-root', hidden: true });
     this.shell.stage.append(this.screenRoot);
     const wake = () => audio.start();
@@ -454,6 +553,7 @@ export class Engine {
     this.screenRoot.hidden = false;
     this.screenRoot.className = 'screen-root is-start';
     this.shell.root.classList.add('is-title');
+    this.shell.setCover('title');
     const intro = this.intro();
     if (intro) bus.emit('intro:shown', intro);
     this.screenRoot.append(buildStartScreen({
@@ -464,6 +564,7 @@ export class Engine {
       // ?seed=words fills in the seed, so a teacher can give a whole class the
       // same evening. Only simple seed words are accepted.
       seed: (new URLSearchParams(window.location.search).get('seed') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || null,
+      onRetry3D: ({ seed, mode }) => { save(this.product.modeKey || 'mode', mode); window.location.assign(this.linkFor(null, seed)); },
       onStart: ({ seed, mode, sound }) => {
         audio.start();
         if (!sound && !audio.muted) audio.setMuted(true);
@@ -478,6 +579,7 @@ export class Engine {
     this.seed = seed;
     this.mode = mode;
     this.shell.root.classList.remove('is-title', 'is-debrief');
+    this.shell.setCover(null);
     this.screenRoot.hidden = true;
     clear(this.screenRoot);
     this.shell.clearFeed();
@@ -507,6 +609,7 @@ export class Engine {
   showDebrief() {
     this.setLiveScreen(null);
     this.shell.root.classList.add('is-debrief');
+    this.shell.setCover('debrief');
     this.hotspots.clear();
     const totals = this.score.total();
     save('lastRun', { seed: this.seed, stars: totals.stars, maxStars: totals.maxStars, at: Date.now() });
@@ -542,6 +645,7 @@ export class Engine {
     let last = performance.now();
     let cssCamera = '';
     const frame = (time) => {
+      if (this.flat) return;   // 3D stopped: nothing left to draw
       const dt = Math.min(0.05, (time - last) / 1000);
       last = time;
       this.rig.update(dt);

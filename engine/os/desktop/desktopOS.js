@@ -261,7 +261,8 @@ export class DesktopOS {
     const unread = this.toastLog.filter((t) => !t.seen).length;
     this.taskbarEl.append(
       el('button', { class: 'dk-start', type: 'button', 'aria-label': 'Start', onclick: () => this.toggleStart() }, [
-        el('span', { class: 'dk-start-logo', text: (this.product.desktop && this.product.desktop.startLabel) || 'Start' })
+        el('span', { class: 'dk-start-logo', text: (this.product.desktop && this.product.desktop.startLabel) || 'Start' }),
+        icon('menu', 'dk-start-icon')
       ]),
       el('div', { class: 'dk-tasks' }, [...pinned, ...extraRunning].map(appBtn)),
       el('div', { class: 'dk-tray' }, [
