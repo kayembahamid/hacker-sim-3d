@@ -66,6 +66,7 @@ export function buildStartScreen({ product, intro, defaultMode, onStart, lastRun
           el('small', { text: (intro && intro.role) || product.player.bio })
         ])
       ]),
+      product.viewNotice ? el('p', { class: 'st-note', role: 'status', text: product.viewNotice }) : null,
       placePicker(product.placePicker),
       el('div', { class: 'st-modes', role: 'radiogroup', 'aria-label': product.modeLabel || 'Difficulty' }, modeButtons),
       el('details', { class: 'st-more' }, [

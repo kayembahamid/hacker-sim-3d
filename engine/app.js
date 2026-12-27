@@ -8,6 +8,7 @@ import { Interaction } from './core/interaction.js';
 import { Outliner } from './core/outline.js';
 import { Hotspots } from './core/hotspots.js';
 import { Screen3D } from './core/screen.js';
+import { FlatScreen, FlatRig, FlatInteraction, FlatHotspots } from './core/flat.js';
 import { loadBakedRoom } from './core/bakedRoom.js';
 import { makeSky } from './core/sky.js';
 import { audio } from './core/audio.js';
@@ -60,34 +61,58 @@ export class Engine {
 
   async boot() {
     this.shell = new Shell({ root: this.root, product: this.product });
-    this.buildStage();
     this.showLoading();
-    // Marks for the performance check (tools and tests read them).
     performance.mark('boot:start');
     try {
-      await this.loadRoom();
+      if (!this.flat) {
+        // Only the renderer allocation is recoverable by switching views in
+        // place. Nothing has subscribed to the camera/interaction events yet.
+        try { this.renderers = createRenderers(this.shell.layers); }
+        catch (err) {
+          console.warn('[engine] 3D unavailable, using 2D screens:', err.message);
+          this.flat = true;
+          if (this.product.placePicker) this.product.placePicker.view = '2d';
+          this.product.viewNotice = '3D is unavailable on this device. You can complete the same drill using 2D screens.';
+        }
+      }
+      if (this.flat) this.buildFlatStage();
+      else {
+        this.buildStage();
+        await this.loadRoom();
+      }
+      performance.mark('boot:room');
+      this.buildScreens();
+      this.buildObjects();
+      if (this.extras.afterObjects) this.extras.afterObjects(this);
+      this.buildUi();
+      performance.mark('boot:ui');
+      if (!this.flat) {
+        try { await this.webgl.compileAsync(this.scene, this.rig.camera); } catch (err) { console.warn(err); }
+        this.startLoop();
+        this.outliner.buildWhenIdle();
+      }
+      performance.mark('boot:shaders');
+      this.hideLoading();
+      this.showStart();
+      performance.mark('boot:ready');
+      bus.emit('engine:ready', {});
     } catch (err) {
       console.error(err);
       this.loadingFailed(err);
-      return this;
     }
-    performance.mark('boot:room');
-    this.buildScreens();
-    this.buildObjects();
-    this.buildUi();
-    performance.mark('boot:ui');
-    // Compile every shader while the loading screen is still up. With
-    // parallel compiling this does not block the page, and the first frame
-    // then only has to draw.
-    try { await this.webgl.compileAsync(this.scene, this.rig.camera); } catch (err) { console.warn(err); }
-    performance.mark('boot:shaders');
-    this.startLoop();
-    this.hideLoading();
-    this.showStart();
-    this.outliner.buildWhenIdle();
-    performance.mark('boot:ready');
-    bus.emit('engine:ready', {});
     return this;
+  }
+
+  buildFlatStage() {
+    const layers = this.shell.layers;
+    this.focusLayer = el('div', { class: 'focus-layer' });
+    layers.append(this.focusLayer);
+    this.rig = new FlatRig();
+    this.interaction = new FlatInteraction({ container: this.shell.stage, rig: this.rig });
+    this.hotspots = new FlatHotspots(this.shell.stage);
+    const onResize = () => { if (this.liveScreen) this.layoutLiveScreen(); };
+    window.addEventListener('resize', onResize);
+    if (window.ResizeObserver) new ResizeObserver(onResize).observe(layers);
   }
 
   // ---------------------------------------------------------------- stage
@@ -100,7 +125,7 @@ export class Engine {
     this.cssScene.add(this.cssTilt);
 
     const layers = this.shell.layers;
-    const { webgl, css, resize } = createRenderers(layers);
+    const { webgl, css, resize } = this.renderers;
     this.webgl = webgl;
     this.css = css;
     this.resizeRenderers = resize;
@@ -140,8 +165,19 @@ export class Engine {
   }
 
   loadingFailed(err) {
-    this.loading.querySelector('.ld-text').textContent = 'The room did not load. Check your connection and refresh the page.';
+    this.loading.querySelector('.ld-text').textContent = this.flat
+      ? 'The exercise did not start. Try refreshing or return to the catalogue.'
+      : 'The 3D room did not load. Retry, or play the same exercise using 2D screens.';
     this.loading.classList.add('is-error');
+    this.loading.setAttribute('role', 'alert');
+    const url = new URL(window.location.href);
+    const card = this.loading.querySelector('.ld-card');
+    card.append(el('a', { class: 'btn btn-ghost', href: url.href, text: 'Retry' }));
+    if (!this.flat) {
+      url.searchParams.set('view', '2d');
+      card.append(el('a', { class: 'btn btn-primary', href: url.href, text: 'Use 2D screens' }));
+    }
+    if (this.product.home) card.append(el('a', { href: this.product.home, text: 'Back to the site' }));
     bus.emit('engine:error', { message: String(err && err.message) });
   }
 
@@ -172,6 +208,11 @@ export class Engine {
   // ------------------------------------------------------------- screens
   buildScreens() {
     for (const [id, cfg] of Object.entries(this.roomConfig.screens)) {
+      if (this.flat) {
+        this.screens[id] = new FlatScreen({ id, pxWidth: cfg.pxWidth });
+        this.rig.registerPose(id);
+        continue;
+      }
       const mesh = this.room.screens.get(id);
       if (!mesh) { console.warn('[engine] no screen surface for', id); continue; }
       const screen = new Screen3D({ id, mesh, pxWidth: cfg.pxWidth, fit: cfg.fit || 0.9 });
@@ -214,12 +255,12 @@ export class Engine {
     }
     this.liveScreen = id || null;
     this.focusLayer.classList.toggle('is-on', !!id);
-    this.webgl.domElement.style.pointerEvents = id ? 'none' : 'auto';
+    if (this.webgl) this.webgl.domElement.style.pointerEvents = id ? 'none' : 'auto';
     this.interaction.setEnabled(!id);
     this.shell.root.classList.toggle('device-open', !!id);
     this.shell.root.dataset.device = id || '';
     if (id) this.layoutLiveScreen();
-    this.tintTarget.setScalar(id ? 0.42 : 1);
+    if (this.tintTarget) this.tintTarget.setScalar(id ? 0.42 : 1);
     this.dirty = true;
     bus.emit('device:live', { id });
   }
@@ -239,7 +280,7 @@ export class Engine {
       // room for it instead of lying underneath its own controls.
       const next = this.shell.pendingNext ? (this.shell.nextBtn.offsetHeight || (short ? 64 : 92)) + 10 : 0;
       const bottom = (short ? 50 : 64) + next;
-      screen.fullscreen(this.focusLayer, { x: 0, y: top, w, h: Math.max(200, h - top - bottom) }, { stretch: id !== 'phone' });
+      screen.fullscreen(this.focusLayer, { x: 0, y: top, w, h: Math.max(200, h - top - bottom) }, { stretch: this.flat ? id === 'computer' || id === 'second' : id !== 'phone' });
     } else {
       screen.focus(this.focusLayer, this.rig.camera, w, h);
     }
@@ -262,6 +303,11 @@ export class Engine {
   buildObjects() {
     const defs = this.roomConfig.objects;
     for (const [id, cfg] of Object.entries(defs)) {
+      if (this.flat) {
+        this.rig.registerPose(id);
+        this.interaction.register({ id, label: cfg.label, hint: cfg.hint, icon: cfg.icon, onActivate: () => this.onObjectActivated(id) });
+        continue;
+      }
       const object3d = this.room.interactive.get(id);
       if (!object3d) { console.warn('[engine] no mesh for interactive object', id); continue; }
       this.interaction.register({
@@ -274,9 +320,10 @@ export class Engine {
         clip: cfg.pose.clip ?? 0.9, viewport
       }));
     }
-    this.shell.setPlaces(this.interaction.list().map((d) => ({ id: d.id, label: d.label, hint: d.hint, icon: d.icon })), (id) => this.interaction.activate(id));
+    const refreshPlaces = () => this.shell.setPlaces(this.interaction.list().map((d) => ({ id: d.id, label: d.label, hint: d.hint, icon: d.icon })), (id) => this.interaction.activate(id));
+    refreshPlaces();
     bus.on('places:focus', ({ id }) => this.interaction.highlight(id));
-    bus.on('interaction:availability', () => this.shell.renderPlaces());
+    bus.on('interaction:availability', refreshPlaces);
     bus.on('room:vibrate', ({ object }) => this.vibrate(object || 'phone'));
     bus.on('room:back', () => this.backToRoom());
   }
@@ -289,7 +336,7 @@ export class Engine {
     if (!card) return;
     // Let the camera arrive before the card goes up, so the object is on screen
     // behind it.
-    setTimeout(() => this.inspect(id, card), prefersReducedMotion() ? 0 : 900);
+    setTimeout(() => this.inspect(id, card), this.flat || prefersReducedMotion() ? 0 : 900);
   }
 
   async inspect(id, card) {
@@ -317,7 +364,7 @@ export class Engine {
 
   vibrate(id) {
     const def = this.interaction.get(id);
-    if (!def || prefersReducedMotion()) return;
+    if (!def || this.flat || prefersReducedMotion()) return;
     const obj = def.object3d;
     const base = obj.position.clone();
     const start = performance.now();

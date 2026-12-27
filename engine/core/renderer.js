@@ -11,11 +11,11 @@ import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
 // The room is baked, so there are no lights, no shadow maps and no tone
 // mapping here: every pixel is the baked texture, exactly as Blender left it.
 export function createRenderers(container) {
-  const webgl = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true,
-    powerPreference: 'high-performance'
-  });
+  const canvas = document.createElement('canvas');
+  const options = { antialias: true, alpha: true, powerPreference: 'high-performance' };
+  const context = canvas.getContext('webgl2', options);
+  if (!context) throw new Error('WebGL 2 is unavailable');
+  const webgl = new THREE.WebGLRenderer({ canvas, context, ...options });
   webgl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   webgl.setClearColor(0x000000, 0);
   webgl.outputColorSpace = THREE.SRGBColorSpace;

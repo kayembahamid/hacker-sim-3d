@@ -106,10 +106,22 @@ test('the title card offers other places, and a pinned drill does not', async ({
 });
 
 test('2D view: no room, just the screens', async ({ page }) => {
-  await startScenario(page, 'sql-injection&view=2d');
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    window.__webglAttempts = 0;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (/webgl/i.test(type)) { window.__webglAttempts++; return null; }
+      return original.call(this, type, ...args);
+    };
+  });
+  const assets = [];
+  page.on('request', (r) => { if (/\.(glb|ktx2|wasm)(?:$|\?)/i.test(r.url())) assets.push(r.url()); });
+  await startScenario(page, 'sql-injection&view=2d', 'assessment');
   await expect(page.locator('.flat-launch')).toBeVisible();
-  await expect(page.locator('#app canvas').first()).toBeHidden();
-  await expect(page.locator('.layer-css3d')).toBeHidden();
+  await expect(page.locator('.layer-webgl')).toHaveCount(0);
+  await expect(page.locator('.layer-css3d')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__webglAttempts)).toBe(0);
+  expect(assets).toEqual([]);
   await page.click('.flat-launch button:has-text("Computer")');
   await page.waitForFunction(() => sim.liveScreen === 'computer');
 });
@@ -121,4 +133,29 @@ test('both sides view: the other room and its log', async ({ page }) => {
   const width = await page.evaluate(() => { const s = sim.room.bounds.max.clone().sub(sim.room.bounds.min); return s.x + s.z; });
   expect(width).toBeGreaterThan(15);
   expect(problems).toEqual([]);
+});
+
+
+test('3D unavailable: same scenario starts automatically in 2D', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      return /webgl/i.test(type) ? null : get.call(this, type, ...args);
+    };
+  });
+  const assets = [];
+  page.on('request', (r) => { if (/\.(glb|ktx2|wasm)(?:$|\?)/i.test(r.url())) assets.push(r.url()); });
+  await page.goto('./?scenario=chatbot-data-leak');
+  await expect(page.locator('.st-card')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '3D is unavailable' })).toBeVisible();
+  await expect(page.locator('[name="view"]')).toHaveValue('2d');
+  await page.click('.st-mode[data-mode="assessment"]');
+  await page.click('.st-go .btn-ghost');
+  await page.waitForFunction(() => window.sim && sim.runner && sim.runner.active);
+  await page.locator('[data-flat-object="computer"]').click();
+  await expect(page.locator('.desktop-os')).toBeVisible();
+  expect(assets).toEqual([]);
+  expect(errors).toEqual([]);
 });

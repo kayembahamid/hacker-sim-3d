@@ -67,10 +67,13 @@ export function mountView(engine, view) {
   attackerLog(engine.shell.stage);
   if (view !== '2d') return;
   engine.shell.root.classList.add('is-flat');
-  const bar = el('nav', { class: 'flat-launch', 'aria-label': 'Screens' },
-    Object.keys(engine.roomConfig.objects).filter((id) => id !== 'second').map((id) => {
-      const o = engine.roomConfig.objects[id];
-      return el('button', { type: 'button', onclick: () => { engine.backToRoom(); engine.interaction.activate(id); } }, [icon(o.icon), el('span', { text: o.label })]);
-    }));
+  const bar = el('nav', { class: 'flat-launch', 'aria-label': 'Screens and objects' },
+    engine.interaction.list().map((o) => el('button', {
+      type: 'button', dataset: { flatObject: o.id }, onclick: () => { engine.backToRoom(); engine.interaction.activate(o.id); }
+    }, [icon(o.icon), el('span', { text: o.label })])));
   engine.shell.stage.append(bar);
+  bus.on('interaction:availability', ({ id, available }) => {
+    const button = [...bar.querySelectorAll('button')].find((b) => b.dataset.flatObject === id);
+    if (button) button.hidden = available === false;
+  });
 }

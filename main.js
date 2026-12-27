@@ -41,10 +41,22 @@ const engine = new Engine({
   root: document.getElementById('app'),
   product, room: room.config, sites, scenarios: ALL_SCENARIOS, phoneApps,
   desktopApps: (ctx) => desktopApps(ctx, profile),
-  extras: { mountScreens: (e) => { installOffice(e); mountView(e, view); } }
+  extras: { mountScreens: installOffice, afterObjects: (e) => mountView(e, e.flat ? '2d' : view) }
 });
 installView(engine, view);
-engine.boot();
-
 // Handy in the console and in the Playwright tests.
 window.sim = engine;
+engine.boot().catch((err) => {
+  // A failure even before the loading screen must not leave an empty page.
+  console.error(err);
+  const root = document.getElementById('app');
+  const alert = document.createElement('p');
+  alert.setAttribute('role', 'alert');
+  alert.textContent = 'The exercise could not start.';
+  const link = document.createElement('a');
+  const url = new URL(window.location.href);
+  url.searchParams.set('view', '2d');
+  link.href = url.href;
+  link.textContent = 'Try 2D screens';
+  root.replaceChildren(alert, link);
+});

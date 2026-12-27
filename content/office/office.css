@@ -482,10 +482,10 @@
 .other-side li.is-in { color: #ff8da0; }
 .other-side li.is-blocked { color: #7ff0b8; }
 .is-title .other-side, .is-debrief .other-side, .device-open .other-side, .is-title .flat-launch, .is-debrief .flat-launch, .device-open .flat-launch { display: none; }
-.is-flat canvas, .is-flat .layer-css3d, .is-flat .hotspot { visibility: hidden; }
-.flat-launch { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: min(640px, 92%); }
-.flat-launch button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 130px; padding: 20px 16px; border-radius: 14px; border: 1px solid rgba(36, 255, 156, 0.28); background: rgba(36, 255, 156, 0.05); color: #e8fff4; font: inherit; cursor: pointer; }
-.flat-launch button:hover, .flat-launch button:focus-visible { background: rgba(36, 255, 156, 0.14); }
+
+.flat-launch { position: absolute; left: 50%; top: 150px; bottom: 100px; transform: translateX(-50%); z-index: 5; overflow: auto; display: flex; flex-wrap: wrap; align-content: start; justify-content: center; gap: 10px; width: min(640px, 92%); padding: 10px 5px; }
+.flat-launch button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 120px; min-height: 44px; padding: 12px 10px; border-radius: 14px; border: 1px solid rgba(36, 255, 156, 0.28); background: rgba(36, 255, 156, 0.05); color: #e8fff4; font: inherit; cursor: pointer; }
+.flat-launch button:hover, .flat-launch button:focus-visible, .flat-launch button.is-highlighted, .flat-launch button.is-hotspot { background: rgba(36, 255, 156, 0.14); }
 .flat-launch svg { width: 30px; height: 30px; }
 @media (max-width: 999px) { .other-side { display: none; } }
 
@@ -493,3 +493,14 @@
 .st-place { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
 .st-place label { flex: 1 1 170px; display: grid; gap: 4px; font-size: 12px; opacity: 0.85; }
 .st-place select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(36, 255, 156, 0.28); background: #0d1412; color: #e8fff4; font: inherit; font-size: 14px; }
+
+@media (max-height: 559px) { .flat-launch { top: 125px; bottom: 70px; } }
+
+/* In short landscape layouts the coach and screen launcher cannot share a
+   vertical column. Keep both available, with independent scrolling space. */
+@media (max-height: 559px) and (min-width: 600px) {
+  .is-flat:not(.device-open) .flat-launch { left: 12px; top: 68px; bottom: 12px; width: calc(48% - 12px); transform: none; }
+  .is-flat:not(.device-open) .stage-bottom { left: 50%; padding: 8px; }
+  .is-flat:not(.device-open) .coach { width: 100%; max-height: 45vh; overflow: auto; }
+  .is-flat:not(.device-open) .room-banners { left: auto; right: 8px; top: 64px; width: calc(50% - 16px); transform: none; }
+}
